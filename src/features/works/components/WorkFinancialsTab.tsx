@@ -1,0 +1,165 @@
+import { Box, Button, Flex, HStack, IconButton, Input, Stack, Table, Text } from "@chakra-ui/react";
+import { Plus, Trash2 } from "lucide-react";
+import { formatIndianNumber, toISODate } from "../../../core/utils/format";
+import type { BillRow } from "../types";
+
+interface WorkFinancialsTabProps {
+  rows: BillRow[];
+  onChange: (rows: BillRow[]) => void;
+}
+
+export function WorkFinancialsTab({ rows, onChange }: WorkFinancialsTabProps) {
+  const totals = rows.reduce(
+    (acc, row) => {
+      acc.submitted += Number(row.submitted_bill || 0);
+      acc.approved += Number(row.approved_bill || 0);
+      acc.pending += Number(row.pending_amount || 0);
+      return acc;
+    },
+    { submitted: 0, approved: 0, pending: 0 }
+  );
+
+  const addRow = () => {
+    onChange([
+      ...rows,
+      {
+        submitted_bill: "",
+        submitted_date: toISODate(new Date()),
+        approved_bill: "",
+        approved_date: "",
+        pending_amount: "",
+      },
+    ]);
+  };
+
+  const updateRow = (index: number, key: keyof BillRow, value: string) => {
+    onChange(
+      rows.map((row, rowIndex) => {
+        if (rowIndex !== index) return row;
+        const next = { ...row, [key]: value };
+        const submitted = Number(next.submitted_bill || 0);
+        const approved = Number(next.approved_bill || 0);
+        next.pending_amount = (submitted - approved).toString();
+        return next;
+      })
+    );
+  };
+
+  const removeRow = (index: number) => {
+    onChange(rows.filter((_, rowIndex) => rowIndex !== index));
+  };
+
+  return (
+    <Stack gap={4}>
+      <Flex justify="space-between" align="flex-start" gap={3} wrap="wrap" direction={{ base: "column", sm: "row" }}>
+        <Box
+          border="1px solid"
+          borderColor="gray.200"
+          borderRadius="md"
+          px={3}
+          py={2}
+          fontSize="sm"
+          bg="gray.50"
+        >
+          <Stack gap={1}>
+            <Text>
+              Submitted: <strong>{formatIndianNumber(totals.submitted, "0")}</strong>
+            </Text>
+            <Text>
+              Approved: <strong>{formatIndianNumber(totals.approved, "0")}</strong>
+            </Text>
+            <Text>
+              Pending: <strong>{formatIndianNumber(totals.pending, "0")}</strong>
+            </Text>
+          </Stack>
+        </Box>
+        <HStack>
+          <Button size="sm" onClick={addRow}>
+            <Plus size={15} />
+            Add Bill
+          </Button>
+        </HStack>
+      </Flex>
+
+      <Box overflowX="auto">
+        <Table.Root size="sm">
+          <Table.Header>
+            <Table.Row>
+              <Table.ColumnHeader whiteSpace="nowrap">Submitted Bill</Table.ColumnHeader>
+              <Table.ColumnHeader whiteSpace="nowrap">Submitted Date</Table.ColumnHeader>
+              <Table.ColumnHeader whiteSpace="nowrap">Approved Bill</Table.ColumnHeader>
+              <Table.ColumnHeader whiteSpace="nowrap">Approved Date</Table.ColumnHeader>
+              <Table.ColumnHeader whiteSpace="nowrap">Pending Bill</Table.ColumnHeader>
+              <Table.ColumnHeader />
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {rows.length === 0 ? (
+              <Table.Row>
+                <Table.Cell colSpan={6} textAlign="center" color="gray.500" py={6}>
+                  No bills added yet
+                </Table.Cell>
+              </Table.Row>
+            ) : (
+              rows.map((row, index) => (
+                <Table.Row key={index}>
+                  <Table.Cell minW="120px">
+                    <Input
+                      size="sm"
+                      type="number"
+                      value={row.submitted_bill}
+                      onChange={(event) => updateRow(index, "submitted_bill", event.target.value)}
+                    />
+                  </Table.Cell>
+                  <Table.Cell minW="150px">
+                    <Input
+                      size="sm"
+                      type="date"
+                      value={row.submitted_date}
+                      onChange={(event) => updateRow(index, "submitted_date", event.target.value)}
+                    />
+                  </Table.Cell>
+                  <Table.Cell minW="120px">
+                    <Input
+                      size="sm"
+                      type="number"
+                      value={row.approved_bill}
+                      onChange={(event) => updateRow(index, "approved_bill", event.target.value)}
+                    />
+                  </Table.Cell>
+                  <Table.Cell minW="150px">
+                    <Input
+                      size="sm"
+                      type="date"
+                      value={row.approved_date}
+                      onChange={(event) => updateRow(index, "approved_date", event.target.value)}
+                    />
+                  </Table.Cell>
+                  <Table.Cell minW="120px">
+                    <Input
+                      size="sm"
+                      value={formatIndianNumber(row.pending_amount, "")}
+                      readOnly
+                      bg="gray.50"
+                    />
+                  </Table.Cell>
+                  <Table.Cell>
+                    <IconButton
+                      aria-label="Remove bill row"
+                      size="sm"
+                      variant="ghost"
+                      colorPalette="red"
+                      onClick={() => removeRow(index)}
+                    >
+                      <Trash2 size={16} />
+                    </IconButton>
+                  </Table.Cell>
+                </Table.Row>
+              ))
+            )}
+          </Table.Body>
+        </Table.Root>
+      </Box>
+    </Stack>
+  );
+}
