@@ -1,14 +1,15 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { ChakraProvider, defaultConfig, createSystem } from "@chakra-ui/react";
-import App from "./App";
+import App from "./app/App";
+import "./index.css";
 
-const system = createSystem(defaultConfig);
+const rootElement = document.getElementById("root");
+if (!rootElement) {
+  throw new Error("Root element not found");
+}
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <ChakraProvider value={system}>
-      <App />
-    </ChakraProvider>
+    <App />
   </React.StrictMode>
 );
