@@ -1,6 +1,8 @@
 import { Box, Spinner, Table, Text } from "@chakra-ui/react";
+import { usePagination } from "../../../core/hooks/pagination";
 import { EmptyState } from "../../../core/ui/EmptyState";
 import { Modal } from "../../../core/ui/Modal";
+import { Pagination } from "../../../core/ui/Pagination";
 import { formatIndianNumber } from "../../../core/utils/format";
 import type { AggregatedResource } from "../types";
 
@@ -19,6 +21,13 @@ export function WorkPreviewDialog({
   loading,
   data,
 }: WorkPreviewDialogProps) {
+  const pagination = usePagination({
+    totalItems: data.length,
+    initialPageSize: 10,
+    resetKey: title,
+  });
+  const pagedData = data.slice(pagination.startIndex, pagination.endIndex);
+
   return (
     <Modal open={open} onOpenChange={onOpenChange} title="Resources Preview" size="xl">
       <Text fontWeight="600" mb={3} color="gray.800">
@@ -42,16 +51,31 @@ export function WorkPreviewDialog({
               </Table.Row>
             </Table.Header>
             <Table.Body>
-              {data.map((resource, index) => (
-                <Table.Row key={`${resource.resource_name}-${resource.resource_type}-${resource.resource_unit}-${index}`}>
+              {pagedData.map((resource, index) => (
+                <Table.Row
+                  key={`${resource.resource_name}-${resource.resource_type}-${resource.resource_unit}-${index}`}
+                >
                   <Table.Cell>{resource.resource_name}</Table.Cell>
                   <Table.Cell>{resource.resource_type}</Table.Cell>
-                  <Table.Cell textAlign="end">{formatIndianNumber(resource.quantity, "0")}</Table.Cell>
+                  <Table.Cell textAlign="end">
+                    {formatIndianNumber(resource.quantity, "0")}
+                  </Table.Cell>
                   <Table.Cell>{resource.resource_unit}</Table.Cell>
                 </Table.Row>
               ))}
             </Table.Body>
           </Table.Root>
+          <Pagination
+            page={pagination.page}
+            pageCount={pagination.pageCount}
+            pageSize={pagination.pageSize}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            itemLabel="resources"
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
         </Box>
       )}
     </Modal>

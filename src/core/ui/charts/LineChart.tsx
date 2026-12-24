@@ -1,5 +1,6 @@
 import { formatCompactNumber, formatIndianNumber } from "../../utils/format";
 import { niceMax } from "./chartUtils";
+import { useChartWidth } from "./useChartWidth";
 
 export interface LineChartPoint {
   label: string;
@@ -19,7 +20,7 @@ export function LineChart({
   height = 260,
   formatValue = (value) => formatIndianNumber(value),
 }: LineChartProps) {
-  const width = 640;
+  const { ref, width } = useChartWidth(520);
   const margin = { top: 16, right: 18, bottom: 36, left: 48 };
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
@@ -46,13 +47,15 @@ export function LineChart({
   },${margin.top + plotHeight}`;
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      width="100%"
-      height={height}
-      role="img"
-      aria-label="Line chart"
-    >
+    <div ref={ref} style={{ width: "100%", overflowX: "auto" }}>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        width={width}
+        height={height}
+        style={{ display: "block", maxWidth: "none" }}
+        role="img"
+        aria-label="Line chart"
+      >
       {Array.from({ length: ticks + 1 }, (_, index) => {
         const value = (maxValue / ticks) * index;
         const y = margin.top + plotHeight - (plotHeight * index) / ticks;
@@ -92,6 +95,7 @@ export function LineChart({
           </text>
         </g>
       ))}
-    </svg>
+      </svg>
+    </div>
   );
 }

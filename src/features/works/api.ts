@@ -14,6 +14,7 @@ import type {
   WorkResourceMaster,
   WorkResourceRow,
 } from "./types";
+import { isBillRowEmpty, isResourceRowEmpty } from "./validation";
 
 const ATTACHMENT_BUCKET = "work-attachments";
 const SIGNED_URL_TTL_SECONDS = 300;
@@ -22,7 +23,8 @@ export async function listWorkItems(): Promise<WorkItem[]> {
   const { data, error } = await supabase
     .from("work_items")
     .select("*")
-    .order("work_date", { ascending: false });
+    .order("work_date", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: false });
   if (error) throw toAppError(error);
   return (data ?? []) as WorkItem[];
 }
@@ -53,6 +55,20 @@ export async function getWorkResources(workId: string): Promise<WorkResourceDbRo
   return (data ?? []) as WorkResourceDbRow[];
 }
 
+export async function getResourcesForWorks(
+  workIds: string[]
+): Promise<WorkResourceDbRow[]> {
+  if (workIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("work_resources")
+    .select(
+      "id, work_item_id, resource_type, resource_unit, quantity_used, resource_name, created_at, resource_added_date"
+    )
+    .in("work_item_id", workIds);
+  if (error) throw toAppError(error);
+  return (data ?? []) as WorkResourceDbRow[];
+}
+
 export async function getWorkFinances(workId: string): Promise<WorkFinanceDbRow[]> {
   const { data, error } = await supabase
     .from("work_finances")
@@ -71,16 +87,19 @@ export async function listWorkResourcesMaster(): Promise<WorkResourceMaster[]> {
   return (data ?? []) as WorkResourceMaster[];
 }
 
-function toNullableNumber(value: string): number | null {
-  if (!value.trim()) return null;
+function parseNumber(value: string, label: string, fallback?: null): number | null {
+  if (!value.trim()) {
+    if (fallback === null) return null;
+    throw new AppError(`${label} is required.`);
+  }
   const num = Number(value);
   if (!Number.isFinite(num)) {
-    throw new AppError("Enter a valid number for bill amounts.");
+    throw new AppError(`Enter a valid number for ${label.toLowerCase()}.`);
   }
   return num;
 }
 
-function buildResourcesPayload(resources: WorkResourceRow[]) {
+export function buildResourcesPayload(resources: WorkResourceRow[]) {
   const rows: {
     name: string;
     type: string;
@@ -90,15 +109,19 @@ function buildResourcesPayload(resources: WorkResourceRow[]) {
   }[] = [];
 
   resources.forEach((row) => {
-    if (!row.quantity.trim()) return;
-    const quantity = Number(row.quantity);
-    if (!Number.isFinite(quantity)) {
-      throw new AppError(`Enter a valid quantity for ${row.name || "a resource row"}.`);
+    if (isResourceRowEmpty(row)) return;
+    const name = row.name.trim();
+    if (!name) {
+      throw new AppError("Select a resource for every resource row.");
+    }
+    const quantity = parseNumber(row.quantity, "Quantity");
+    if (quantity === null || quantity <= 0) {
+      throw new AppError(`Enter a quantity greater than 0 for ${name}.`);
     }
     rows.push({
-      name: row.name,
-      type: row.type,
-      unit: row.unit,
+      name,
+      type: row.type.trim(),
+      unit: row.unit.trim(),
       quantity,
       added_date: row.resource_added_date || toISODate(new Date()),
     });
@@ -106,23 +129,42 @@ function buildResourcesPayload(resources: WorkResourceRow[]) {
   return rows;
 }
 
-function buildFinancesPayload(finances: BillRow[]) {
+export function buildFinancesPayload(finances: BillRow[]) {
   const rows: {
-    submitted_bill: number | null;
+    submitted_bill: number;
     submitted_date: string | null;
     approved_bill: number | null;
     approved_date: string | null;
-    pending_amount: number | null;
+    pending_amount: number;
   }[] = [];
 
   finances.forEach((row) => {
-    if (!row.submitted_bill.trim() && !row.approved_bill.trim()) return;
+    if (isBillRowEmpty(row)) return;
+    const submitted = parseNumber(row.submitted_bill, "Submitted bill");
+    if (submitted === null || submitted < 0) {
+      throw new AppError("Submitted bill must be 0 or greater.");
+    }
+    const approved = parseNumber(row.approved_bill, "Approved bill", null);
+    if (approved !== null && approved < 0) {
+      throw new AppError("Approved bill must be 0 or greater.");
+    }
+    const effectiveApproved = approved ?? 0;
+    if (effectiveApproved > submitted) {
+      throw new AppError("Approved bill cannot exceed submitted bill.");
+    }
+    if (
+      row.submitted_date &&
+      row.approved_date &&
+      row.approved_date < row.submitted_date
+    ) {
+      throw new AppError("Approved date cannot be before submitted date.");
+    }
     rows.push({
-      submitted_bill: toNullableNumber(row.submitted_bill),
+      submitted_bill: submitted,
       submitted_date: row.submitted_date || null,
-      approved_bill: toNullableNumber(row.approved_bill),
+      approved_bill: approved,
       approved_date: row.approved_date || null,
-      pending_amount: toNullableNumber(row.pending_amount),
+      pending_amount: submitted - effectiveApproved,
     });
   });
   return rows;
@@ -132,40 +174,23 @@ export async function saveWorkWithChildren(input: SaveWorkInput): Promise<string
   const resourcesPayload = buildResourcesPayload(input.resources);
   const financesPayload = buildFinancesPayload(input.finances);
 
-  let workId = input.workId ?? "";
-  if (input.isNew) {
-    const { data, error } = await supabase
-      .from("work_items")
-      .insert(input.item as WorkItemPayload)
-      .select("id")
-      .single();
-    if (error) throw toAppError(error);
-    const created = data as { id?: string } | null;
-    if (!created?.id) throw new AppError("Work save failed: no work id was returned.");
-    workId = created.id;
-  } else {
-    if (!workId) throw new AppError("Work save failed: missing work id.");
-    const { error } = await supabase
-      .from("work_items")
-      .update(input.item as WorkItemPayload)
-      .eq("id", workId);
-    if (error) throw toAppError(error);
+  if (!input.isNew && !input.workId) {
+    throw new AppError("Work save failed: missing work id.");
   }
 
-  const { error: childrenError } = await supabase.rpc("save_work_children", {
-    p_work_id: workId,
+  const { data, error } = await supabase.rpc("save_work_with_children", {
+    p_work_id: input.isNew ? null : input.workId,
+    p_is_new: input.isNew,
+    p_item: input.item as WorkItemPayload,
     p_resources: resourcesPayload,
     p_finances: financesPayload,
   });
 
-  if (childrenError) {
-    if (input.isNew) {
-      await supabase.from("work_items").delete().eq("id", workId);
-    }
-    throw toAppError(childrenError);
-  }
+  if (error) throw toAppError(error);
+  const savedId = typeof data === "string" ? data : (data as { id?: string } | null)?.id;
+  if (!savedId) throw new AppError("Work save failed: no work id was returned.");
 
-  return workId;
+  return savedId;
 }
 
 export async function listWorkAttachments(workId: string): Promise<WorkAttachment[]> {

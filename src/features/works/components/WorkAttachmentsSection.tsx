@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { ConfirmDialog } from "../../../core/ui/ConfirmDialog";
 import { EmptyState } from "../../../core/ui/EmptyState";
+import { ErrorState } from "../../../core/ui/ErrorState";
 import { getErrorMessage } from "../../../core/errors/toAppError";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import {
@@ -250,6 +251,12 @@ export function WorkAttachmentsSection({ attachments }: WorkAttachmentsSectionPr
             <Spinner size="sm" />
             Loading attachments...
           </Flex>
+        ) : attachments.existingError ? (
+          <ErrorState
+            compact
+            message={attachments.existingError}
+            onRetry={attachments.reloadExisting}
+          />
         ) : attachments.existing.length === 0 && attachments.queue.length === 0 ? (
           <EmptyState
             compact

@@ -152,34 +152,12 @@ export async function addStock(input: AddStockInput): Promise<void> {
   if (!Number.isFinite(input.quantity) || input.quantity <= 0) {
     throw new AppError("Quantity must be greater than 0");
   }
-
-  const { data: existing, error: existingError } = await supabase
-    .from("site_resources")
-    .select("id, quantity")
-    .eq("site_id", input.siteId)
-    .eq("resource_id", input.resourceId)
-    .eq("type", input.type)
-    .eq("unit", input.unit)
-    .maybeSingle();
-  if (existingError) throw toAppError(existingError);
-
-  if (existing) {
-    const current = existing as { id: string; quantity: number };
-    const nextQuantity = Number(current.quantity ?? 0) + input.quantity;
-    const { error } = await supabase
-      .from("site_resources")
-      .update({ quantity: nextQuantity })
-      .eq("id", current.id);
-    if (error) throw toAppError(error);
-    return;
-  }
-
-  const { error } = await supabase.from("site_resources").insert({
-    site_id: input.siteId,
-    resource_id: input.resourceId,
-    type: input.type,
-    unit: input.unit,
-    quantity: input.quantity,
+  const { error } = await supabase.rpc("add_resource_stock", {
+    p_resource_id: input.resourceId,
+    p_site_id: input.siteId,
+    p_type: input.type,
+    p_unit: input.unit,
+    p_quantity: input.quantity,
   });
   if (error) throw toAppError(error);
 }

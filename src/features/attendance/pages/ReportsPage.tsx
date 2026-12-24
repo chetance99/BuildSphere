@@ -18,7 +18,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
+import { usePagination } from "../../../core/hooks/pagination";
 import { EmptyState } from "../../../core/ui/EmptyState";
+import { Pagination } from "../../../core/ui/Pagination";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { FormField } from "../../../core/ui/FormField";
 import { Modal } from "../../../core/ui/Modal";
@@ -191,6 +193,18 @@ export default function ReportsPage() {
     return list;
   }, [summaries, sortKey, sortDirection]);
 
+  const summaryPagination = usePagination({
+    totalItems: sortedSummaries.length,
+    initialPageSize: 10,
+    resetKey: `${from}|${to}|${siteId}|${sortKey}|${sortDirection}|${
+      selectedLabourerIds ? selectedLabourerIds.join(",") : "all"
+    }|${reloadToken}`,
+  });
+  const pagedSummaries = sortedSummaries.slice(
+    summaryPagination.startIndex,
+    summaryPagination.endIndex
+  );
+
   const totals = summaries.reduce(
     (acc, summary) => {
       acc.markedDays += summary.markedDays;
@@ -279,6 +293,16 @@ export default function ReportsPage() {
       return a.date < b.date ? 1 : -1;
     });
   }, [drillSummary]);
+
+  const drillPagination = usePagination({
+    totalItems: drillRecords.length,
+    initialPageSize: 10,
+    resetKey: drillLabourerId ?? "",
+  });
+  const pagedDrillRecords = drillRecords.slice(
+    drillPagination.startIndex,
+    drillPagination.endIndex
+  );
 
   return (
     <Box>
@@ -525,7 +549,15 @@ export default function ReportsPage() {
                 <Table.Root size="sm" minW="900px">
                   <Table.Header>
                     <Table.Row>
-                      <Table.ColumnHeader>
+                      <Table.ColumnHeader
+                        aria-sort={
+                          sortKey === "name"
+                            ? sortDirection === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
                         <SortHeader
                           label="Labourer"
                           sortKey="name"
@@ -539,7 +571,16 @@ export default function ReportsPage() {
                       <Table.ColumnHeader textAlign="right">Absent</Table.ColumnHeader>
                       <Table.ColumnHeader textAlign="right">Half-day</Table.ColumnHeader>
                       <Table.ColumnHeader textAlign="right">Overtime</Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">
+                      <Table.ColumnHeader
+                        textAlign="right"
+                        aria-sort={
+                          sortKey === "overtimeHours"
+                            ? sortDirection === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
                         <SortHeader
                           label="OT Hours"
                           sortKey="overtimeHours"
@@ -549,7 +590,16 @@ export default function ReportsPage() {
                           onSort={handleSort}
                         />
                       </Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">
+                      <Table.ColumnHeader
+                        textAlign="right"
+                        aria-sort={
+                          sortKey === "manDays"
+                            ? sortDirection === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
                         <SortHeader
                           label="Man-days"
                           sortKey="manDays"
@@ -559,7 +609,16 @@ export default function ReportsPage() {
                           onSort={handleSort}
                         />
                       </Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">
+                      <Table.ColumnHeader
+                        textAlign="right"
+                        aria-sort={
+                          sortKey === "attendancePercent"
+                            ? sortDirection === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
                         <SortHeader
                           label="Attendance %"
                           sortKey="attendancePercent"
@@ -569,7 +628,16 @@ export default function ReportsPage() {
                           onSort={handleSort}
                         />
                       </Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">
+                      <Table.ColumnHeader
+                        textAlign="right"
+                        aria-sort={
+                          sortKey === "estimatedWages"
+                            ? sortDirection === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
+                      >
                         <SortHeader
                           label="Est. Wages"
                           sortKey="estimatedWages"
@@ -583,7 +651,7 @@ export default function ReportsPage() {
                     </Table.Row>
                   </Table.Header>
                   <Table.Body>
-                    {sortedSummaries.map((summary) => (
+                    {pagedSummaries.map((summary) => (
                       <Table.Row key={summary.labourerId}>
                         <Table.Cell fontWeight="600" color="gray.800" whiteSpace="nowrap">
                           {summary.name}
@@ -619,6 +687,17 @@ export default function ReportsPage() {
                     ))}
                   </Table.Body>
                 </Table.Root>
+                <Pagination
+                  page={summaryPagination.page}
+                  pageCount={summaryPagination.pageCount}
+                  pageSize={summaryPagination.pageSize}
+                  totalItems={summaryPagination.totalItems}
+                  startIndex={summaryPagination.startIndex}
+                  endIndex={summaryPagination.endIndex}
+                  itemLabel="labourers"
+                  onPageChange={summaryPagination.setPage}
+                  onPageSizeChange={summaryPagination.setPageSize}
+                />
               </Box>
             )}
           </Box>
@@ -661,7 +740,7 @@ export default function ReportsPage() {
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
-                  {drillRecords.map((record) => (
+                  {pagedDrillRecords.map((record) => (
                     <Table.Row key={record.id}>
                       <Table.Cell whiteSpace="nowrap">{formatDate(record.date)}</Table.Cell>
                       <Table.Cell>{siteNameById.get(record.site_id) ?? "Unknown site"}</Table.Cell>
@@ -686,6 +765,17 @@ export default function ReportsPage() {
                   ))}
                 </Table.Body>
               </Table.Root>
+              <Pagination
+                page={drillPagination.page}
+                pageCount={drillPagination.pageCount}
+                pageSize={drillPagination.pageSize}
+                totalItems={drillPagination.totalItems}
+                startIndex={drillPagination.startIndex}
+                endIndex={drillPagination.endIndex}
+                itemLabel="days"
+                onPageChange={drillPagination.setPage}
+                onPageSizeChange={drillPagination.setPageSize}
+              />
             </Box>
           </Box>
         ) : null}

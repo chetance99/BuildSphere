@@ -1,12 +1,14 @@
-import { Box, Button, HStack, IconButton, Input, NativeSelect, Table } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, Input, NativeSelect, Table, Text } from "@chakra-ui/react";
 import { Plus, Trash2 } from "lucide-react";
 import { toISODate } from "../../../core/utils/format";
 import type { WorkResourceMaster, WorkResourceRow } from "../types";
+import type { WorkResourceRowErrors } from "../validation";
 
 interface WorkResourcesTabProps {
   rows: WorkResourceRow[];
   resourcesMaster: WorkResourceMaster[];
   onChange: (rows: WorkResourceRow[]) => void;
+  errors?: Record<number, WorkResourceRowErrors>;
 }
 
 function splitOptions(value: string | null | undefined): string[] {
@@ -17,7 +19,12 @@ function splitOptions(value: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
-export function WorkResourcesTab({ rows, resourcesMaster, onChange }: WorkResourcesTabProps) {
+export function WorkResourcesTab({
+  rows,
+  resourcesMaster,
+  onChange,
+  errors = {},
+}: WorkResourcesTabProps) {
   const addRow = () => {
     onChange([
       ...rows,
@@ -82,12 +89,14 @@ export function WorkResourcesTab({ rows, resourcesMaster, onChange }: WorkResour
                 const resource = resourcesMaster.find((item) => item.name === row.name);
                 const types = splitOptions(resource?.types);
                 const units = splitOptions(resource?.units);
+                const rowErrors = errors[index] ?? {};
                 return (
                   <Table.Row key={index}>
                     <Table.Cell minW="160px">
-                      <NativeSelect.Root size="sm">
+                      <NativeSelect.Root size="sm" borderColor={rowErrors.name ? "red.400" : undefined}>
                         <NativeSelect.Field
                           value={row.name}
+                          aria-invalid={Boolean(rowErrors.name) || undefined}
                           onChange={(event) => updateRow(index, { name: event.target.value })}
                         >
                           <option value="" disabled hidden>
@@ -100,6 +109,11 @@ export function WorkResourcesTab({ rows, resourcesMaster, onChange }: WorkResour
                           ))}
                         </NativeSelect.Field>
                       </NativeSelect.Root>
+                      {rowErrors.name ? (
+                        <Text fontSize="xs" color="red.600" mt={1}>
+                          {rowErrors.name}
+                        </Text>
+                      ) : null}
                     </Table.Cell>
                     <Table.Cell minW="120px">
                       <NativeSelect.Root size="sm" disabled={!resource}>
@@ -122,9 +136,18 @@ export function WorkResourcesTab({ rows, resourcesMaster, onChange }: WorkResour
                       <Input
                         size="sm"
                         type="number"
+                        min={0}
+                        step="any"
                         value={row.quantity}
+                        aria-invalid={Boolean(rowErrors.quantity) || undefined}
+                        borderColor={rowErrors.quantity ? "red.400" : undefined}
                         onChange={(event) => updateRow(index, { quantity: event.target.value })}
                       />
+                      {rowErrors.quantity ? (
+                        <Text fontSize="xs" color="red.600" mt={1}>
+                          {rowErrors.quantity}
+                        </Text>
+                      ) : null}
                     </Table.Cell>
                     <Table.Cell minW="120px">
                       <NativeSelect.Root size="sm" disabled={!resource}>

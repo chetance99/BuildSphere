@@ -18,10 +18,11 @@ import { FormField } from "../../../core/ui/FormField";
 import { PageHeader } from "../../../core/ui/PageHeader";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { formatDate, toISODate } from "../../../core/utils/format";
-import { listAttendanceForDate, upsertAttendance } from "../api";
+import { listAttendanceForDate, saveAttendanceSheet } from "../api";
 import { AttendanceStatusSelector } from "../components/AttendanceStatusSelector";
 import { useAttendanceSites, useLabourers } from "../hooks";
-import type { AttendanceStatus, AttendanceUpsertRow } from "../types";
+import type { AttendanceStatus } from "../types";
+import { buildAttendanceSavePlan } from "../utils";
 
 interface MarkRow {
   labourerId: string;
@@ -145,7 +146,7 @@ export default function MarkAttendancePage() {
     []
   );
 
-  const handleStatusChange = (labourerId: string, status: AttendanceStatus) => {
+  const handleStatusChange = (labourerId: string, status: AttendanceStatus | "") => {
     setRows((current) =>
       current.map((row) => {
         if (row.labourerId !== labourerId) return row;
@@ -247,19 +248,9 @@ export default function MarkAttendancePage() {
       return;
     }
 
-    const payload: AttendanceUpsertRow[] = rows
-      .filter((row) => row.status !== "")
-      .map((row) => ({
-        labourer_id: row.labourerId,
-        site_id: siteId,
-        date,
-        status: row.status as AttendanceStatus,
-        overtime_hours: row.status === "overtime" ? Number(row.overtimeHours) : 0,
-        note: row.note.trim() ? row.note.trim() : null,
-        updated_at: new Date().toISOString(),
-      }));
+    const plan = buildAttendanceSavePlan(rows, siteId, date);
 
-    if (payload.length === 0) {
+    if (plan.rows.length === 0 && plan.deleteLabourerIds.length === 0) {
       toast({
         title: "Nothing to save",
         description: "Mark at least one labourer before saving.",
@@ -270,16 +261,29 @@ export default function MarkAttendancePage() {
 
     setSaving(true);
     try {
-      await upsertAttendance(payload);
+      await saveAttendanceSheet({
+        date,
+        siteId,
+        rows: plan.rows,
+        deleteLabourerIds: plan.deleteLabourerIds,
+      });
       setDirty(false);
       setRows((current) =>
-        current.map((row) => (row.status ? { ...row, existing: true } : row))
+        current.map((row) => ({
+          ...row,
+          existing: row.status !== "",
+        }))
       );
+      const savedCount = plan.rows.length;
+      const clearedCount = plan.deleteLabourerIds.length;
       toast({
-        title: "Attendance saved",
-        description: `${payload.length} ${
-          payload.length === 1 ? "record" : "records"
-        } saved for ${formatDate(date)}.`,
+        title: savedCount > 0 ? "Attendance saved" : "Attendance cleared",
+        description:
+          savedCount > 0
+            ? `${savedCount} ${savedCount === 1 ? "record" : "records"} saved${
+                clearedCount > 0 ? `, ${clearedCount} cleared` : ""
+              } for ${formatDate(date)}.`
+            : `${clearedCount} saved ${clearedCount === 1 ? "record" : "records"} cleared for ${formatDate(date)}.`,
         status: "success",
       });
     } catch (err) {

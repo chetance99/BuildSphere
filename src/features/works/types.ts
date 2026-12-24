@@ -29,6 +29,7 @@ export interface WorkItemPayload {
 
 export interface WorkResourceDbRow {
   id?: string;
+  work_item_id?: string;
   resource_name: string | null;
   resource_type: string | null;
   resource_unit: string | null;

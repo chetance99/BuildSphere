@@ -140,6 +140,22 @@ export async function upsertAttendance(rows: AttendanceUpsertRow[]): Promise<voi
   if (error) throw toAppError(error);
 }
 
+export async function saveAttendanceSheet(input: {
+  date: string;
+  siteId: string;
+  rows: AttendanceUpsertRow[];
+  deleteLabourerIds: string[];
+}): Promise<void> {
+  if (input.rows.length === 0 && input.deleteLabourerIds.length === 0) return;
+  const { error } = await supabase.rpc("save_attendance_sheet", {
+    p_date: input.date,
+    p_site_id: input.siteId,
+    p_rows: input.rows,
+    p_delete_labourer_ids: input.deleteLabourerIds,
+  });
+  if (error) throw toAppError(error);
+}
+
 export async function listAttendanceReport(params: {
   from: string;
   to: string;

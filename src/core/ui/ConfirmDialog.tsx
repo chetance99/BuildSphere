@@ -31,6 +31,9 @@ export function ConfirmDialog({
     setBusy(true);
     try {
       await onConfirm();
+    } catch {
+      // Callers surface their own errors (usually via toast). Keep the dialog
+      // mounted and release the busy state instead of throwing unhandled.
     } finally {
       setBusy(false);
     }

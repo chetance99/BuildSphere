@@ -1,5 +1,5 @@
 import { toCsv, type CsvValue } from "../../../core/utils/csv";
-import { getWorkResources } from "../api";
+import { getResourcesForWorks, getWorkResources } from "../api";
 import type { AggregatedResource, WorkItem, WorkResourceDbRow } from "../types";
 
 export const WORK_REPORT_HEADERS = [
@@ -69,9 +69,18 @@ export async function buildWorkReportCsv(work: WorkItem): Promise<string> {
 
 export async function buildAllWorksReportCsv(works: WorkItem[]): Promise<string> {
   const rows: CsvValue[][] = [WORK_REPORT_HEADERS];
+  const allResources = await getResourcesForWorks(works.map((work) => work.id));
+  const resourcesByWork = new Map<string, WorkResourceDbRow[]>();
+  allResources.forEach((resource) => {
+    const workId = resource.work_item_id;
+    if (!workId) return;
+    const existing = resourcesByWork.get(workId);
+    if (existing) existing.push(resource);
+    else resourcesByWork.set(workId, [resource]);
+  });
+
   for (const work of works) {
-    const resources = await getWorkResources(work.id);
-    rows.push(...buildWorkCsvRows(work, resources));
+    rows.push(...buildWorkCsvRows(work, resourcesByWork.get(work.id) ?? []));
   }
   return toCsv(rows);
 }

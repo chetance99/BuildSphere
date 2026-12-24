@@ -292,12 +292,12 @@ export default function DashboardPage() {
 
         <KpiSlot
           label="Today's Attendance"
-          value={`${attendanceData?.present ?? 0} / ${
-            attendanceData?.activeLabourers ?? 0
-          }`}
+          value={`${
+            (attendanceData?.present ?? 0) + (attendanceData?.overtime ?? 0)
+          } / ${attendanceData?.activeLabourers ?? 0}`}
           helper={
             attendanceData
-              ? `Present of ${attendanceData.activeLabourers} active · Absent ${attendanceData.absent} · Half-day ${attendanceData.halfDay} · Overtime ${attendanceData.overtime}`
+              ? `Working of ${attendanceData.activeLabourers} active · Present ${attendanceData.present} · Overtime ${attendanceData.overtime} · Half-day ${attendanceData.halfDay} · Absent ${attendanceData.absent}`
               : undefined
           }
           icon={<CalendarCheck size={18} />}
@@ -308,31 +308,42 @@ export default function DashboardPage() {
       </SimpleGrid>
 
       <SimpleGrid columns={{ base: 1, md: 3 }} gap={4} mb={4}>
-        <Box
-          role="link"
-          tabIndex={0}
-          cursor="pointer"
-          rounded="md"
-          onClick={openExpiringWorks}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              openExpiringWorks();
-            }
-          }}
-          _focusVisible={{ outline: "2px solid", outlineColor: "blue.500", outlineOffset: "2px" }}
-        >
+        {works.error ? (
           <KpiSlot
             label="Works Expiring in 30 Days"
             value={expiringCount}
-            helper={expiringHelper}
             icon={<TriangleAlert size={18} />}
-            tone={expiringCount > 0 ? "warning" : "default"}
             loading={works.loading}
             error={works.error}
             onRetry={() => void retry("works")}
           />
-        </Box>
+        ) : (
+          <Box
+            role="link"
+            tabIndex={0}
+            cursor="pointer"
+            rounded="md"
+            onClick={openExpiringWorks}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openExpiringWorks();
+              }
+            }}
+            _focusVisible={{ outline: "2px solid", outlineColor: "blue.500", outlineOffset: "2px" }}
+          >
+            <KpiSlot
+              label="Works Expiring in 30 Days"
+              value={expiringCount}
+              helper={expiringHelper}
+              icon={<TriangleAlert size={18} />}
+              tone={expiringCount > 0 ? "warning" : "default"}
+              loading={works.loading}
+              error={null}
+              onRetry={() => void retry("works")}
+            />
+          </Box>
+        )}
 
         <KpiSlot
           label="Active Sites"

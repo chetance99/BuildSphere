@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Box, Button, Flex, Input, Stack, Text } from "@chakra-ui/react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
+import { Checkbox } from "../../../core/ui/Checkbox";
 import { FormField } from "../../../core/ui/FormField";
 import { Modal } from "../../../core/ui/Modal";
 import { useToast } from "../../../core/ui/toaster/useToast";
@@ -21,6 +22,8 @@ export function SiteFormModal({ site, onClose, onSaved }: SiteFormModalProps) {
   const [location, setLocation] = useState(site?.location ?? "");
   const [isActive, setIsActive] = useState(site?.is_active ?? true);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -29,6 +32,7 @@ export function SiteFormModal({ site, onClose, onSaved }: SiteFormModalProps) {
       return;
     }
     setErrors({});
+    setFormError(null);
     setSaving(true);
     try {
       await saveSite({
@@ -37,13 +41,19 @@ export function SiteFormModal({ site, onClose, onSaved }: SiteFormModalProps) {
         location,
         is_active: isActive,
       });
+      setDirty(false);
       toast({
         title: isEdit ? "Site updated" : "Site created",
         status: "success",
       });
       onSaved();
     } catch (err) {
-      setErrors({ name: getErrorMessage(err, "Could not save site.") });
+      const message = getErrorMessage(err, "Could not save site.");
+      if (message.toLowerCase().includes("already exists")) {
+        setErrors({ name: message });
+      } else {
+        setFormError(message);
+      }
     } finally {
       setSaving(false);
     }
@@ -57,6 +67,8 @@ export function SiteFormModal({ site, onClose, onSaved }: SiteFormModalProps) {
       }}
       title={isEdit ? "Edit Site" : "Add Site"}
       size="md"
+      dirty={dirty}
+      busy={saving}
       footer={
         <Flex justify="flex-end" gap={2}>
           <Button variant="outline" onClick={onClose} disabled={saving}>
@@ -69,10 +81,20 @@ export function SiteFormModal({ site, onClose, onSaved }: SiteFormModalProps) {
       }
     >
       <Stack gap={4}>
+        {formError ? (
+          <Box bg="#fff5f5" border="1px solid" borderColor="#fecaca" rounded="md" p={3}>
+            <Text fontSize="sm" color="red.700" role="alert">
+              {formError}
+            </Text>
+          </Box>
+        ) : null}
+
         <FormField label="Site Name" required error={errors.name}>
           <Input
             value={name}
             onChange={(event) => {
+              setDirty(true);
+              setFormError(null);
               setName(event.target.value);
               if (errors.name) setErrors({});
             }}
@@ -83,33 +105,24 @@ export function SiteFormModal({ site, onClose, onSaved }: SiteFormModalProps) {
         <FormField label="Location">
           <Input
             value={location}
-            onChange={(event) => setLocation(event.target.value)}
+            onChange={(event) => {
+              setDirty(true);
+              setFormError(null);
+              setLocation(event.target.value);
+            }}
             placeholder="Area, city or landmark"
           />
         </FormField>
 
-        <Box>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={isActive}
-              onChange={(event) => setIsActive(event.target.checked)}
-            />
-            <Text fontSize="sm" fontWeight="600" color="gray.800">
-              Active site
-            </Text>
-          </label>
-          <Text fontSize="xs" color="gray.500" mt={1}>
-            Sites with labour, attendance or stock history are deactivated, not deleted.
-          </Text>
-        </Box>
+        <Checkbox
+          checked={isActive}
+          onChange={(checked) => {
+            setDirty(true);
+            setIsActive(checked);
+          }}
+          label="Active site"
+          hint="Sites with labour, attendance or stock history are deactivated, not deleted."
+        />
       </Stack>
     </Modal>
   );

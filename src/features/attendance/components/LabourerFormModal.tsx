@@ -10,6 +10,7 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
+import { Checkbox } from "../../../core/ui/Checkbox";
 import { FormField } from "../../../core/ui/FormField";
 import { Modal } from "../../../core/ui/Modal";
 import { useToast } from "../../../core/ui/toaster/useToast";
@@ -42,6 +43,7 @@ export function LabourerFormModal({
   const [siteId, setSiteId] = useState(labourer?.site_id ?? "");
   const [isActive, setIsActive] = useState(labourer?.is_active ?? true);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -76,6 +78,7 @@ export function LabourerFormModal({
         site_id: siteId || null,
         is_active: isActive,
       });
+      setDirty(false);
       toast({
         title: isEdit ? "Labourer updated" : "Labourer added",
         status: "success",
@@ -96,6 +99,8 @@ export function LabourerFormModal({
       }}
       title={isEdit ? "Edit Labourer" : "Add Labourer"}
       size="lg"
+      dirty={dirty}
+      busy={saving}
       footer={
         <Flex justify="flex-end" gap={2}>
           <Button variant="outline" onClick={onClose} disabled={saving}>
@@ -120,6 +125,7 @@ export function LabourerFormModal({
           <Input
             value={name}
             onChange={(event) => {
+              setDirty(true);
               setName(event.target.value);
               if (errors.name) setErrors((prev) => ({ ...prev, name: "" }));
             }}
@@ -132,6 +138,7 @@ export function LabourerFormModal({
             <Input
               value={phone}
               onChange={(event) => {
+                setDirty(true);
                 setPhone(event.target.value);
                 if (errors.phone) setErrors((prev) => ({ ...prev, phone: "" }));
               }}
@@ -142,7 +149,10 @@ export function LabourerFormModal({
           <FormField label="Trade">
             <Input
               value={trade}
-              onChange={(event) => setTrade(event.target.value)}
+              onChange={(event) => {
+                setDirty(true);
+                setTrade(event.target.value);
+              }}
               placeholder="e.g. Mason / Helper"
             />
           </FormField>
@@ -156,6 +166,7 @@ export function LabourerFormModal({
               step="any"
               value={dailyWage}
               onChange={(event) => {
+                setDirty(true);
                 setDailyWage(event.target.value);
                 if (errors.dailyWage) setErrors((prev) => ({ ...prev, dailyWage: "" }));
               }}
@@ -167,7 +178,10 @@ export function LabourerFormModal({
             <NativeSelect.Root size="sm" h="40px">
               <NativeSelect.Field
                 value={siteId}
-                onChange={(event) => setSiteId(event.target.value)}
+                onChange={(event) => {
+                  setDirty(true);
+                  setSiteId(event.target.value);
+                }}
                 height="40px"
               >
                 <option value="">No site assigned</option>
@@ -182,28 +196,15 @@ export function LabourerFormModal({
           </FormField>
         </SimpleGrid>
 
-        <Box>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={isActive}
-              onChange={(event) => setIsActive(event.target.checked)}
-            />
-            <Text fontSize="sm" fontWeight="600" color="gray.800">
-              Active labourer
-            </Text>
-          </label>
-          <Text fontSize="xs" color="gray.500" mt={1}>
-            Inactive labourers are hidden from the attendance sheet but their history is kept.
-          </Text>
-        </Box>
+        <Checkbox
+          checked={isActive}
+          onChange={(checked) => {
+            setDirty(true);
+            setIsActive(checked);
+          }}
+          label="Active labourer"
+          hint="Inactive labourers are hidden from the attendance sheet but their history is kept."
+        />
       </Stack>
     </Modal>
   );

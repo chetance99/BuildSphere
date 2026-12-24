@@ -366,37 +366,53 @@ export async function fetchStockBySite(): Promise<StockResourcePoint[]> {
 }
 
 export async function fetchRecentActivity(): Promise<ActivityEvent[]> {
-  const [recentWorksResult, workNamesResult, billsResult, transfersResult, attendanceResult, resourcesResult, sitesResult] =
-    await Promise.all([
-      supabase
-        .from("work_items")
-        .select("*")
-        .order("work_date", { ascending: false })
-        .limit(20),
-      supabase.from("work_items").select("id, work_name"),
-      supabase
-        .from("work_finances")
-        .select(
-          "id, work_item_id, submitted_bill, submitted_date, approved_bill, approved_date"
-        )
-        .limit(100),
-      supabase
-        .from("resource_transfers")
-        .select("id, resource_id, from_site_id, to_site_id, quantity, type, unit, created_at")
-        .order("created_at", { ascending: false })
-        .limit(20),
-      supabase
-        .from("attendance")
-        .select("id, labourer_id, site_id, date, status, overtime_hours, updated_at")
-        .order("updated_at", { ascending: false })
-        .limit(60),
-      supabase.from("resources").select("id, name"),
-      supabase.from("sites").select("id, name"),
-    ]);
+  const [
+    recentWorksResult,
+    workNamesResult,
+    submittedBillsResult,
+    approvedBillsResult,
+    transfersResult,
+    attendanceResult,
+    resourcesResult,
+    sitesResult,
+  ] = await Promise.all([
+    supabase
+      .from("work_items")
+      .select("*")
+      .order("work_date", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: false })
+      .limit(20),
+    supabase.from("work_items").select("id, work_name"),
+    supabase
+      .from("work_finances")
+      .select("id, work_item_id, submitted_bill, submitted_date")
+      .not("submitted_date", "is", null)
+      .order("submitted_date", { ascending: false })
+      .limit(20),
+    supabase
+      .from("work_finances")
+      .select("id, work_item_id, approved_bill, approved_date")
+      .not("approved_date", "is", null)
+      .order("approved_date", { ascending: false })
+      .limit(20),
+    supabase
+      .from("resource_transfers")
+      .select("id, resource_id, from_site_id, to_site_id, quantity, type, unit, created_at")
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("attendance")
+      .select("id, labourer_id, site_id, date, status, overtime_hours, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(60),
+    supabase.from("resources").select("id, name"),
+    supabase.from("sites").select("id, name"),
+  ]);
 
   if (recentWorksResult.error) throw toAppError(recentWorksResult.error);
   if (workNamesResult.error) throw toAppError(workNamesResult.error);
-  if (billsResult.error) throw toAppError(billsResult.error);
+  if (submittedBillsResult.error) throw toAppError(submittedBillsResult.error);
+  if (approvedBillsResult.error) throw toAppError(approvedBillsResult.error);
   if (transfersResult.error) throw toAppError(transfersResult.error);
   if (attendanceResult.error) throw toAppError(attendanceResult.error);
   if (resourcesResult.error) throw toAppError(resourcesResult.error);
@@ -424,24 +440,23 @@ export async function fetchRecentActivity(): Promise<ActivityEvent[]> {
   const events: ActivityEvent[] = [];
 
   ((recentWorksResult.data ?? []) as RawTrendWorksRow[]).forEach((row) => {
+    const hasCreatedAt = Boolean(row.created_at);
     const timestamp = row.created_at || (row.work_date ? `${row.work_date}T00:00:00` : "");
     if (!timestamp || !row.id) return;
     events.push({
       id: `work-${row.id}`,
       type: "work",
-      title: "New work added",
+      title: hasCreatedAt ? "Work added" : "Work scheduled",
       description: row.work_name ? row.work_name : "Work item",
       timestamp,
     });
   });
 
-  ((billsResult.data ?? []) as {
+  ((submittedBillsResult.data ?? []) as {
     id: string;
     work_item_id: string;
     submitted_bill: number | string | null;
     submitted_date: string | null;
-    approved_bill: number | string | null;
-    approved_date: string | null;
   }[]).forEach((row) => {
     const workName = workNameById.get(row.work_item_id) ?? "Work bill";
     if (row.submitted_date) {
@@ -453,6 +468,15 @@ export async function fetchRecentActivity(): Promise<ActivityEvent[]> {
         timestamp: row.submitted_date,
       });
     }
+  });
+
+  ((approvedBillsResult.data ?? []) as {
+    id: string;
+    work_item_id: string;
+    approved_bill: number | string | null;
+    approved_date: string | null;
+  }[]).forEach((row) => {
+    const workName = workNameById.get(row.work_item_id) ?? "Work bill";
     if (row.approved_date) {
       events.push({
         id: `bill-approved-${row.id}`,
