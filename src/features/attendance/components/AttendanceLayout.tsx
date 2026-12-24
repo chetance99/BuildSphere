@@ -19,15 +19,37 @@ export function AttendanceLayout() {
     <Box>
       <Tabs.Root
         value={active}
+        colorPalette="purple"
+        variant="line"
         onValueChange={(details) => {
           const next = TABS.find((tab) => tab.value === details.value);
           if (next) navigate(next.path);
         }}
-        mb={4}
+        mb={5}
       >
-        <Tabs.List overflowX="auto" w="100%">
+        <Tabs.List
+          className="hide-scrollbar"
+          w="100%"
+          gap={1}
+          borderBottom="1px solid"
+          borderColor="gray.200"
+          overflowX="auto"
+          overflowY="hidden"
+        >
           {TABS.map((tab) => (
-            <Tabs.Trigger key={tab.value} value={tab.value} whiteSpace="nowrap">
+            <Tabs.Trigger
+              key={tab.value}
+              value={tab.value}
+              whiteSpace="nowrap"
+              flexShrink={0}
+              px={{ base: 3, sm: 4 }}
+              py={3}
+              fontSize="sm"
+              fontWeight="600"
+              color="gray.500"
+              _hover={{ color: "purple.600" }}
+              _selected={{ color: "purple.700" }}
+            >
               {tab.label}
             </Tabs.Trigger>
           ))}

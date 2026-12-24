@@ -451,8 +451,15 @@ export default function MarkAttendancePage() {
             </Flex>
           </Flex>
 
-          <Box display={{ base: "none", md: "block" }} overflowX="auto">
-            <Table.Root size="sm">
+          <Box
+            display={{ base: "none", md: "block" }}
+            overflowX="auto"
+            w="100%"
+            border="1px solid"
+            borderColor="gray.200"
+            rounded="md"
+          >
+            <Table.Root size="sm" bg="white">
               <Table.Header>
                 <Table.Row>
                   <Table.ColumnHeader>Labourer</Table.ColumnHeader>

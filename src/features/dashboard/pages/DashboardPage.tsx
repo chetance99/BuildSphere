@@ -297,7 +297,7 @@ export default function DashboardPage() {
           } / ${attendanceData?.activeLabourers ?? 0}`}
           helper={
             attendanceData
-              ? `Working of ${attendanceData.activeLabourers} active · Present ${attendanceData.present} · Overtime ${attendanceData.overtime} · Half-day ${attendanceData.halfDay} · Absent ${attendanceData.absent}`
+              ? `Working ${(attendanceData.present ?? 0) + (attendanceData.overtime ?? 0)} of ${attendanceData.activeLabourers} active · Present ${attendanceData.present} · OT ${attendanceData.overtime} · Half-day ${attendanceData.halfDay} · Absent ${attendanceData.absent}`
               : undefined
           }
           icon={<CalendarCheck size={18} />}

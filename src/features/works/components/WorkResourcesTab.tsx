@@ -65,8 +65,8 @@ export function WorkResourcesTab({
         </Button>
       </HStack>
 
-      <Box overflowX="auto">
-        <Table.Root size="sm">
+      <Box overflowX="auto" w="100%" border="1px solid" borderColor="gray.200" rounded="md">
+        <Table.Root size="sm" bg="white">
           <Table.Header>
             <Table.Row>
               <Table.ColumnHeader whiteSpace="nowrap">Resource</Table.ColumnHeader>

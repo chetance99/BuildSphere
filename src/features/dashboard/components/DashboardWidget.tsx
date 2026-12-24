@@ -39,7 +39,7 @@ export function DashboardWidget({
       flexDirection="column"
     >
       <Flex justify="space-between" align="flex-start" gap={2} mb={3}>
-        <Box>
+        <Box minW={0}>
           <Text fontWeight="700" color="gray.800" fontSize="md">
             {title}
           </Text>

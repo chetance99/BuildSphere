@@ -34,11 +34,23 @@ export function StatCard({ label, value, helper, icon, tone = "default", loading
       flexDirection="column"
       justifyContent="space-between"
     >
-      <Flex justify="space-between" align="center" gap={2}>
-        <Text fontSize="xs" fontWeight="600" color="gray.500" textTransform="uppercase" letterSpacing="0.04em">
+      <Flex justify="space-between" align="flex-start" gap={2}>
+        <Text
+          fontSize="xs"
+          fontWeight="600"
+          color="gray.500"
+          textTransform="uppercase"
+          letterSpacing="0.04em"
+          minW={0}
+          wordBreak="break-word"
+        >
           {label}
         </Text>
-        {icon ? <Box color={colors.accent}>{icon}</Box> : null}
+        {icon ? (
+          <Box color={colors.accent} flexShrink={0}>
+            {icon}
+          </Box>
+        ) : null}
       </Flex>
       {loading ? (
         <Box h="30px" w="90px" bg="gray.100" rounded="md" />
@@ -48,7 +60,7 @@ export function StatCard({ label, value, helper, icon, tone = "default", loading
         </Text>
       )}
       {helper ? (
-        <Text fontSize="xs" color="gray.500" mt={1}>
+        <Text fontSize="xs" color="gray.500" mt={1} wordBreak="break-word">
           {helper}
         </Text>
       ) : null}

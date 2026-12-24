@@ -304,15 +304,80 @@ export default function WorkFormPage() {
       <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }} flex="1">
         <Tabs.Root
           value={tab}
+          colorPalette="purple"
+          variant="line"
           onValueChange={(details) => {
             if (details.value) setTab(details.value);
           }}
         >
-          <Tabs.List mb={6} overflowX="auto">
-            <Tabs.Trigger value="work">Work Details</Tabs.Trigger>
-            {!isNew ? <Tabs.Trigger value="resources">Resource Details</Tabs.Trigger> : null}
-            {!isNew ? <Tabs.Trigger value="financials">Financials</Tabs.Trigger> : null}
-            <Tabs.Trigger value="attachments">
+          <Tabs.List
+            className="hide-scrollbar"
+            w="100%"
+            gap={1}
+            mb={6}
+            borderBottom="1px solid"
+            borderColor="gray.200"
+            overflowX="auto"
+            overflowY="hidden"
+          >
+            <Tabs.Trigger
+              value="work"
+              whiteSpace="nowrap"
+              flexShrink={0}
+              px={{ base: 3, sm: 4 }}
+              py={3}
+              fontSize="sm"
+              fontWeight="600"
+              color="gray.500"
+              _hover={{ color: "purple.600" }}
+              _selected={{ color: "purple.700" }}
+            >
+              Work Details
+            </Tabs.Trigger>
+            {!isNew ? (
+              <Tabs.Trigger
+                value="resources"
+                whiteSpace="nowrap"
+                flexShrink={0}
+                px={{ base: 3, sm: 4 }}
+                py={3}
+                fontSize="sm"
+                fontWeight="600"
+                color="gray.500"
+                _hover={{ color: "purple.600" }}
+                _selected={{ color: "purple.700" }}
+              >
+                Resource Details
+              </Tabs.Trigger>
+            ) : null}
+            {!isNew ? (
+              <Tabs.Trigger
+                value="financials"
+                whiteSpace="nowrap"
+                flexShrink={0}
+                px={{ base: 3, sm: 4 }}
+                py={3}
+                fontSize="sm"
+                fontWeight="600"
+                color="gray.500"
+                _hover={{ color: "purple.600" }}
+                _selected={{ color: "purple.700" }}
+              >
+                Financials
+              </Tabs.Trigger>
+            ) : null}
+            <Tabs.Trigger
+              value="attachments"
+              whiteSpace="nowrap"
+              flexShrink={0}
+              px={{ base: 3, sm: 4 }}
+              py={3}
+              fontSize="sm"
+              fontWeight="600"
+              color="gray.500"
+              _hover={{ color: "purple.600" }}
+              _selected={{ color: "purple.700" }}
+            >
               Attachments
               {attachments.queue.length + attachments.existing.length > 0
                 ? ` (${attachments.queue.length + attachments.existing.length})`

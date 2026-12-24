@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Box, Button, Flex, Skeleton, Table } from "@chakra-ui/react";
+import { Box, Button, Skeleton, Table } from "@chakra-ui/react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { EmptyState } from "./EmptyState";
 
@@ -105,7 +105,7 @@ export function DataTable<T>({
           description={emptyDescription}
           action={emptyAction}
         />
-        {pagination ? <Flex mt={3}>{pagination}</Flex> : null}
+        {pagination ? <Box w="100%" mt={3}>{pagination}</Box> : null}
       </Box>
     );
   }
@@ -150,6 +150,10 @@ export function DataTable<T>({
       <Box
         display={renderMobileCard ? { base: "none", md: "block" } : "block"}
         overflowX="auto"
+        w="100%"
+        border="1px solid"
+        borderColor="gray.200"
+        rounded="md"
         aria-busy={loading || undefined}
       >
         {loading ? (
@@ -157,7 +161,7 @@ export function DataTable<T>({
             {loadingLabel}
           </Box>
         ) : null}
-        <Table.Root size="sm" minW={tableMinWidth}>
+        <Table.Root size="sm" minW={tableMinWidth} bg="white">
           <Table.Header>
             <Table.Row>{columns.map(renderHeaderCell)}</Table.Row>
           </Table.Header>
@@ -191,7 +195,7 @@ export function DataTable<T>({
         </Table.Root>
       </Box>
 
-      {pagination ? <Flex mt={3}>{pagination}</Flex> : null}
+      {pagination ? <Box w="100%" mt={3}>{pagination}</Box> : null}
     </Box>
   );
 }

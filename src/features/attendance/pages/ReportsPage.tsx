@@ -545,8 +545,15 @@ export default function ReportsPage() {
                 description="There are no attendance records for the selected dates, site and labourers."
               />
             ) : (
-              <Box overflowX="auto">
-                <Table.Root size="sm" minW="900px">
+              <Box w="100%">
+                <Box
+                  overflowX="auto"
+                  w="100%"
+                  border="1px solid"
+                  borderColor="gray.200"
+                  rounded="md"
+                >
+                  <Table.Root size="sm" minW="900px" bg="white">
                   <Table.Header>
                     <Table.Row>
                       <Table.ColumnHeader
@@ -685,19 +692,22 @@ export default function ReportsPage() {
                         </Table.Cell>
                       </Table.Row>
                     ))}
-                  </Table.Body>
-                </Table.Root>
-                <Pagination
-                  page={summaryPagination.page}
-                  pageCount={summaryPagination.pageCount}
-                  pageSize={summaryPagination.pageSize}
-                  totalItems={summaryPagination.totalItems}
-                  startIndex={summaryPagination.startIndex}
-                  endIndex={summaryPagination.endIndex}
-                  itemLabel="labourers"
-                  onPageChange={summaryPagination.setPage}
-                  onPageSizeChange={summaryPagination.setPageSize}
-                />
+                    </Table.Body>
+                  </Table.Root>
+                </Box>
+                <Box mt={3}>
+                  <Pagination
+                    page={summaryPagination.page}
+                    pageCount={summaryPagination.pageCount}
+                    pageSize={summaryPagination.pageSize}
+                    totalItems={summaryPagination.totalItems}
+                    startIndex={summaryPagination.startIndex}
+                    endIndex={summaryPagination.endIndex}
+                    itemLabel="labourers"
+                    onPageChange={summaryPagination.setPage}
+                    onPageSizeChange={summaryPagination.setPageSize}
+                  />
+                </Box>
               </Box>
             )}
           </Box>
@@ -726,8 +736,15 @@ export default function ReportsPage() {
                 <strong>{formatCurrency(Math.round(drillSummary.estimatedWages))}</strong>
               </Text>
             </Flex>
-            <Box overflowX="auto">
-              <Table.Root size="sm">
+            <Box w="100%">
+              <Box
+                overflowX="auto"
+                w="100%"
+                border="1px solid"
+                borderColor="gray.200"
+                rounded="md"
+              >
+                <Table.Root size="sm" bg="white" minW="640px">
                 <Table.Header>
                   <Table.Row>
                     <Table.ColumnHeader>Date</Table.ColumnHeader>
@@ -764,18 +781,21 @@ export default function ReportsPage() {
                     </Table.Row>
                   ))}
                 </Table.Body>
-              </Table.Root>
-              <Pagination
-                page={drillPagination.page}
-                pageCount={drillPagination.pageCount}
-                pageSize={drillPagination.pageSize}
-                totalItems={drillPagination.totalItems}
-                startIndex={drillPagination.startIndex}
-                endIndex={drillPagination.endIndex}
-                itemLabel="days"
-                onPageChange={drillPagination.setPage}
-                onPageSizeChange={drillPagination.setPageSize}
-              />
+                </Table.Root>
+              </Box>
+              <Box mt={3}>
+                <Pagination
+                  page={drillPagination.page}
+                  pageCount={drillPagination.pageCount}
+                  pageSize={drillPagination.pageSize}
+                  totalItems={drillPagination.totalItems}
+                  startIndex={drillPagination.startIndex}
+                  endIndex={drillPagination.endIndex}
+                  itemLabel="days"
+                  onPageChange={drillPagination.setPage}
+                  onPageSizeChange={drillPagination.setPageSize}
+                />
+              </Box>
             </Box>
           </Box>
         ) : null}

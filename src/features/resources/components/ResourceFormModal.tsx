@@ -654,48 +654,52 @@ export function ResourceFormModal({
                   description="Add stock to a site to enable site-to-site transfers."
                 />
               ) : (
-                <Box overflowX="auto">
-                  <Table.Root size="sm">
-                    <Table.Header>
-                      <Table.Row>
-                        <Table.ColumnHeader>Site</Table.ColumnHeader>
-                        <Table.ColumnHeader>Type</Table.ColumnHeader>
-                        <Table.ColumnHeader>Unit</Table.ColumnHeader>
-                        <Table.ColumnHeader textAlign="end">Quantity</Table.ColumnHeader>
-                      </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                      {pagedStockRows.map((row) => (
-                        <Table.Row key={row.id}>
-                          <Table.Cell>
-                            {row.site_name}
-                            {!row.site_active ? (
-                              <Text as="span" fontSize="xs" color="gray.500">
-                                {" "}
-                                (inactive)
-                              </Text>
-                            ) : null}
-                          </Table.Cell>
-                          <Table.Cell>{row.type || "-"}</Table.Cell>
-                          <Table.Cell>{row.unit || "-"}</Table.Cell>
-                          <Table.Cell textAlign="end" fontWeight="600">
-                            {formatIndianNumber(row.quantity, "0")}
-                          </Table.Cell>
+                <Box>
+                  <Box overflowX="auto" border="1px solid" borderColor="gray.200" rounded="md">
+                    <Table.Root size="sm" bg="white" minW="420px">
+                      <Table.Header>
+                        <Table.Row>
+                          <Table.ColumnHeader>Site</Table.ColumnHeader>
+                          <Table.ColumnHeader>Type</Table.ColumnHeader>
+                          <Table.ColumnHeader>Unit</Table.ColumnHeader>
+                          <Table.ColumnHeader textAlign="end">Quantity</Table.ColumnHeader>
                         </Table.Row>
-                      ))}
-                    </Table.Body>
-                  </Table.Root>
-                  <Pagination
-                    page={stockPagination.page}
-                    pageCount={stockPagination.pageCount}
-                    pageSize={stockPagination.pageSize}
-                    totalItems={stockPagination.totalItems}
-                    startIndex={stockPagination.startIndex}
-                    endIndex={stockPagination.endIndex}
-                    itemLabel="stock rows"
-                    onPageChange={stockPagination.setPage}
-                    onPageSizeChange={stockPagination.setPageSize}
-                  />
+                      </Table.Header>
+                      <Table.Body>
+                        {pagedStockRows.map((row) => (
+                          <Table.Row key={row.id}>
+                            <Table.Cell>
+                              {row.site_name}
+                              {!row.site_active ? (
+                                <Text as="span" fontSize="xs" color="gray.500">
+                                  {" "}
+                                  (inactive)
+                                </Text>
+                              ) : null}
+                            </Table.Cell>
+                            <Table.Cell>{row.type || "-"}</Table.Cell>
+                            <Table.Cell>{row.unit || "-"}</Table.Cell>
+                            <Table.Cell textAlign="end" fontWeight="600">
+                              {formatIndianNumber(row.quantity, "0")}
+                            </Table.Cell>
+                          </Table.Row>
+                        ))}
+                      </Table.Body>
+                    </Table.Root>
+                  </Box>
+                  <Box mt={3}>
+                    <Pagination
+                      page={stockPagination.page}
+                      pageCount={stockPagination.pageCount}
+                      pageSize={stockPagination.pageSize}
+                      totalItems={stockPagination.totalItems}
+                      startIndex={stockPagination.startIndex}
+                      endIndex={stockPagination.endIndex}
+                      itemLabel="stock rows"
+                      onPageChange={stockPagination.setPage}
+                      onPageSizeChange={stockPagination.setPageSize}
+                    />
+                  </Box>
                 </Box>
               )}
 
