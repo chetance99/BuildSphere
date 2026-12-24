@@ -8,7 +8,7 @@ interface AttendanceStatusSelectorProps {
   status: AttendanceStatus | "";
   overtimeHours: string;
   error?: string;
-  onStatusChange: (status: AttendanceStatus) => void;
+  onStatusChange: (status: AttendanceStatus | "") => void;
   onOvertimeHoursChange: (value: string) => void;
 }
 
@@ -40,6 +40,17 @@ export function AttendanceStatusSelector({
             </Button>
           );
         })}
+        {status !== "" ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            color="gray.500"
+            aria-label="Clear status for this labourer"
+            onClick={() => onStatusChange("")}
+          >
+            Clear
+          </Button>
+        ) : null}
       </Flex>
 
       {status === "overtime" ? (

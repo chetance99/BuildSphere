@@ -14,10 +14,13 @@ import {
 } from "@chakra-ui/react";
 import { Check, Plus, X } from "lucide-react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
+import { usePagination } from "../../../core/hooks/pagination";
+import { Checkbox } from "../../../core/ui/Checkbox";
 import { EmptyState } from "../../../core/ui/EmptyState";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { FormField } from "../../../core/ui/FormField";
 import { Modal } from "../../../core/ui/Modal";
+import { Pagination } from "../../../core/ui/Pagination";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { formatIndianNumber } from "../../../core/utils/format";
 import {
@@ -79,11 +82,22 @@ export function ResourceFormModal({
   const [initialUnitsCount, setInitialUnitsCount] = useState(0);
   const [isReferenced, setIsReferenced] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
 
   const [sites, setSites] = useState<SiteOption[]>([]);
   const [stockRows, setStockRows] = useState<ResourceStockRow[]>([]);
   const [stockLoading, setStockLoading] = useState(false);
   const [stockError, setStockError] = useState<string | null>(null);
+  const stockPagination = usePagination({
+    totalItems: stockRows.length,
+    initialPageSize: 10,
+    resetKey: resourceId ?? "new",
+  });
+  const pagedStockRows = stockRows.slice(
+    stockPagination.startIndex,
+    stockPagination.endIndex
+  );
 
   const [addStockOpen, setAddStockOpen] = useState(false);
   const [stockForm, setStockForm] = useState<StockFormState>({
@@ -137,6 +151,8 @@ export function ResourceFormModal({
         setIsReferenced(referenced);
         setStockRows(stock);
         setLoadError(null);
+        setFormError(null);
+        setDirty(false);
       } catch (err) {
         if (active) setLoadError(getErrorMessage(err, "Could not load resource."));
       } finally {
@@ -212,13 +228,19 @@ export function ResourceFormModal({
         types: types.map((type) => type.trim()).filter(Boolean).join(","),
         units: units.map((unit) => unit.trim()).filter(Boolean).join(","),
       });
+      setDirty(false);
       toast({
         title: isNew ? "Resource created" : "Resource saved",
         status: "success",
       });
       onSaved();
     } catch (err) {
-      setErrors({ resourceName: getErrorMessage(err, "Could not save resource.") });
+      const message = getErrorMessage(err, "Could not save resource.");
+      if (message.toLowerCase().includes("already exists")) {
+        setErrors({ resourceName: message });
+      } else {
+        setFormError(message);
+      }
     } finally {
       setSaving(false);
     }
@@ -324,6 +346,8 @@ export function ResourceFormModal({
       }}
       title={isNew ? "New Resource" : "Resource Details"}
       size="xl"
+      dirty={dirty}
+      busy={saving}
       footer={
         <Flex justify="flex-end" gap={2}>
           <Button variant="outline" onClick={onClose} disabled={saving}>
@@ -350,6 +374,13 @@ export function ResourceFormModal({
         />
       ) : (
         <Stack gap={5}>
+          {formError ? (
+            <Box bg="#fff5f5" border="1px solid" borderColor="#fecaca" rounded="md" p={3}>
+              <Text fontSize="sm" color="red.700" role="alert">
+                {formError}
+              </Text>
+            </Box>
+          ) : null}
           {isReferenced ? (
             <Box bg="#fef3c7" border="1px solid" borderColor="#fcd34d" rounded="md" p={3}>
               <Text fontSize="sm" color="#92400e">
@@ -365,6 +396,8 @@ export function ResourceFormModal({
               readOnly={isReferenced}
               bg={isReferenced ? "gray.50" : undefined}
               onChange={(event) => {
+                setDirty(true);
+                setFormError(null);
                 setResourceName(event.target.value);
                 if (errors.resourceName) {
                   setErrors((previous) => ({ ...previous, resourceName: "" }));
@@ -386,13 +419,23 @@ export function ResourceFormModal({
                   placeholder="PPC / OPC / 8mm"
                   readOnly={isReferenced && index < initialTypesCount}
                   bg={isReferenced && index < initialTypesCount ? "gray.50" : undefined}
-                  onChange={(event) =>
-                    updateArrayValue(types, index, event.target.value, setTypes)
-                  }
+                  onChange={(event) => {
+                    setDirty(true);
+                    setFormError(null);
+                    updateArrayValue(types, index, event.target.value, setTypes);
+                  }}
                 />
               ))}
             </SimpleGrid>
-            <Button mt={3} size="sm" variant="outline" onClick={() => setTypes([...types, ""])}>
+            <Button
+              mt={3}
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setDirty(true);
+                setTypes([...types, ""]);
+              }}
+            >
               <Plus size={14} />
               Add Type
             </Button>
@@ -410,13 +453,23 @@ export function ResourceFormModal({
                   placeholder="Bag / Tonne"
                   readOnly={isReferenced && index < initialUnitsCount}
                   bg={isReferenced && index < initialUnitsCount ? "gray.50" : undefined}
-                  onChange={(event) =>
-                    updateArrayValue(units, index, event.target.value, setUnits)
-                  }
+                  onChange={(event) => {
+                    setDirty(true);
+                    setFormError(null);
+                    updateArrayValue(units, index, event.target.value, setUnits);
+                  }}
                 />
               ))}
             </SimpleGrid>
-            <Button mt={3} size="sm" variant="outline" onClick={() => setUnits([...units, ""])}>
+            <Button
+              mt={3}
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setDirty(true);
+                setUnits([...units, ""]);
+              }}
+            >
               <Plus size={14} />
               Add Unit
             </Button>
@@ -612,7 +665,7 @@ export function ResourceFormModal({
                       </Table.Row>
                     </Table.Header>
                     <Table.Body>
-                      {stockRows.map((row) => (
+                      {pagedStockRows.map((row) => (
                         <Table.Row key={row.id}>
                           <Table.Cell>
                             {row.site_name}
@@ -632,31 +685,31 @@ export function ResourceFormModal({
                       ))}
                     </Table.Body>
                   </Table.Root>
+                  <Pagination
+                    page={stockPagination.page}
+                    pageCount={stockPagination.pageCount}
+                    pageSize={stockPagination.pageSize}
+                    totalItems={stockPagination.totalItems}
+                    startIndex={stockPagination.startIndex}
+                    endIndex={stockPagination.endIndex}
+                    itemLabel="stock rows"
+                    onPageChange={stockPagination.setPage}
+                    onPageSizeChange={stockPagination.setPageSize}
+                  />
                 </Box>
               )}
 
               <Box mt={5} borderTop="1px solid" borderColor="gray.200" pt={4}>
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    cursor: "pointer",
-                    marginBottom: "12px",
-                  }}
-                >
-                  <input
-                    type="checkbox"
+                <Box mb={3}>
+                  <Checkbox
                     checked={transferEnabled}
-                    onChange={(event) => {
-                      setTransferEnabled(event.target.checked);
+                    onChange={(checked) => {
+                      setTransferEnabled(checked);
                       setTransferError(null);
                     }}
+                    label="Transfer to Site"
                   />
-                  <Text fontSize="sm" fontWeight="600" color="gray.800">
-                    Transfer to Site
-                  </Text>
-                </label>
+                </Box>
 
                 {transferEnabled ? (
                   <Stack gap={3}>

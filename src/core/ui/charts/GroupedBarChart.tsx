@@ -1,5 +1,6 @@
 import { formatCompactNumber, formatIndianNumber } from "../../utils/format";
 import { niceMax } from "./chartUtils";
+import { useChartWidth } from "./useChartWidth";
 
 export interface GroupedBarDatum {
   label: string;
@@ -24,7 +25,7 @@ export function GroupedBarChart({
   height = 260,
   formatValue = (value) => formatIndianNumber(value),
 }: GroupedBarChartProps) {
-  const width = 640;
+  const { ref, width } = useChartWidth(560);
   const margin = { top: 16, right: 14, bottom: 40, left: 54 };
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
@@ -43,11 +44,12 @@ export function GroupedBarChart({
   const barWidth = Math.max(2, (groupInnerWidth - barGap * (seriesCount - 1)) / seriesCount);
 
   return (
-    <div>
+    <div ref={ref} style={{ width: "100%", overflowX: "auto" }}>
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        width="100%"
+        width={width}
         height={height}
+        style={{ display: "block", maxWidth: "none" }}
         role="img"
         aria-label="Grouped bar chart"
       >

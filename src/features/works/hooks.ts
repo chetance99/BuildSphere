@@ -55,6 +55,8 @@ export interface WorkAttachmentsController {
   workId: string | null;
   existing: WorkAttachment[];
   existingLoading: boolean;
+  existingError: string | null;
+  reloadExisting: () => void;
   signedUrls: Record<string, string>;
   queue: QueuedAttachment[];
   addFiles: (files: FileList | File[]) => void;
@@ -68,6 +70,8 @@ export interface WorkAttachmentsController {
 export function useWorkAttachments(workId: string | null): WorkAttachmentsController {
   const [existing, setExisting] = useState<WorkAttachment[]>([]);
   const [existingLoading, setExistingLoading] = useState(false);
+  const [existingError, setExistingError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [queue, setQueue] = useState<QueuedAttachment[]>([]);
 
@@ -101,6 +105,7 @@ export function useWorkAttachments(workId: string | null): WorkAttachmentsContro
 
     const load = async () => {
       setExistingLoading(true);
+      setExistingError(null);
       try {
         const items = await listWorkAttachments(workId);
         if (!active) return;
@@ -124,8 +129,10 @@ export function useWorkAttachments(workId: string | null): WorkAttachmentsContro
             setSignedUrls((prev) => ({ ...prev, ...urls }));
           }
         }
-      } catch {
-        // Attachment load failures are surfaced when the user retries or uploads.
+      } catch (err) {
+        if (active) {
+          setExistingError(getErrorMessage(err, "Could not load attachments."));
+        }
       } finally {
         if (active) setExistingLoading(false);
       }
@@ -135,7 +142,11 @@ export function useWorkAttachments(workId: string | null): WorkAttachmentsContro
     return () => {
       active = false;
     };
-  }, [workId, commitExisting]);
+  }, [workId, commitExisting, reloadToken]);
+
+  const reloadExisting = useCallback(() => {
+    setReloadToken((token) => token + 1);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -301,6 +312,8 @@ export function useWorkAttachments(workId: string | null): WorkAttachmentsContro
     workId,
     existing,
     existingLoading,
+    existingError,
+    reloadExisting,
     signedUrls,
     queue,
     addFiles,

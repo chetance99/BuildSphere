@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useBlocker, useNavigate, useParams } from "react-router-dom";
 import {
   Box,
   Button,
@@ -10,6 +10,7 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
+import { ConfirmDialog } from "../../../core/ui/ConfirmDialog";
 import { PageHeader } from "../../../core/ui/PageHeader";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { formatIndianNumber, toISODate } from "../../../core/utils/format";
@@ -30,6 +31,13 @@ import {
 import { WorkResourcesTab } from "../components/WorkResourcesTab";
 import { useResourcesMaster, useWorkAttachments } from "../hooks";
 import type { BillRow, WorkItemPayload, WorkResourceRow } from "../types";
+import {
+  hasRowErrors,
+  validateWorkFinances,
+  validateWorkResources,
+  type BillRowErrors,
+  type WorkResourceRowErrors,
+} from "../validation";
 
 const EMPTY_FORM: WorkFormValues = {
   workName: "",
@@ -55,11 +63,33 @@ export default function WorkFormPage() {
   const [tab, setTab] = useState("work");
   const [values, setValues] = useState<WorkFormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<WorkFormErrors>({});
+  const [resourceErrors, setResourceErrors] = useState<Record<number, WorkResourceRowErrors>>({});
+  const [billErrors, setBillErrors] = useState<Record<number, BillRowErrors>>({});
   const [resourceRows, setResourceRows] = useState<WorkResourceRow[]>([]);
   const [billRows, setBillRows] = useState<BillRow[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
   const resourcesMaster = useResourcesMaster();
   const attachments = useWorkAttachments(workId);
+  const hasUnsavedChanges = dirty || attachments.queue.length > 0;
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      hasUnsavedChanges && !saving &&
+      `${currentLocation.pathname}${currentLocation.search}` !==
+        `${nextLocation.pathname}${nextLocation.search}`
+  );
+
+  useEffect(() => {
+    if (!hasUnsavedChanges || saving) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges, saving]);
 
   const loadWork = useCallback(async () => {
     if (isNew || !workId) return;
@@ -102,6 +132,9 @@ export default function WorkFormPage() {
           pending_amount: bill.pending_amount !== null ? String(bill.pending_amount) : "",
         }))
       );
+      setResourceErrors({});
+      setBillErrors({});
+      setDirty(false);
     } catch (err) {
       toast({
         title: "Could not load work",
@@ -119,6 +152,7 @@ export default function WorkFormPage() {
   }, [isNew, loadWork]);
 
   const handleFormChange = (patch: Partial<WorkFormValues>) => {
+    setDirty(true);
     setValues((previous) => ({ ...previous, ...patch }));
     setErrors((previous) => {
       const next = { ...previous };
@@ -138,9 +172,33 @@ export default function WorkFormPage() {
     if (values.appliedDifference === null) {
       nextErrors.appliedDifference = "Applied Difference is required";
     }
+    const nextResourceErrors = validateWorkResources(resourceRows);
+    const nextBillErrors = validateWorkFinances(billRows);
+
+    setErrors(nextErrors);
+    setResourceErrors(nextResourceErrors);
+    setBillErrors(nextBillErrors);
+
     if (hasErrors(nextErrors)) {
-      setErrors(nextErrors);
       setTab("work");
+      return;
+    }
+    if (hasRowErrors(nextResourceErrors)) {
+      setTab("resources");
+      toast({
+        title: "Check resource rows",
+        description: "Fix the highlighted resource fields before saving.",
+        status: "error",
+      });
+      return;
+    }
+    if (hasRowErrors(nextBillErrors)) {
+      setTab("financials");
+      toast({
+        title: "Check bill rows",
+        description: "Fix the highlighted financial fields before saving.",
+        status: "error",
+      });
       return;
     }
 
@@ -169,6 +227,7 @@ export default function WorkFormPage() {
         finances: billRows,
       });
 
+      setDirty(false);
       toast({
         title: isNew ? "Work created" : "Work saved",
         status: "success",
@@ -280,14 +339,27 @@ export default function WorkFormPage() {
               <WorkResourcesTab
                 rows={resourceRows}
                 resourcesMaster={resourcesMaster.resources}
-                onChange={setResourceRows}
+                errors={resourceErrors}
+                onChange={(rows) => {
+                  setDirty(true);
+                  setResourceRows(rows);
+                  setResourceErrors({});
+                }}
               />
             </Tabs.Content>
           ) : null}
 
           {!isNew ? (
             <Tabs.Content value="financials">
-              <WorkFinancialsTab rows={billRows} onChange={setBillRows} />
+              <WorkFinancialsTab
+                rows={billRows}
+                errors={billErrors}
+                onChange={(rows) => {
+                  setDirty(true);
+                  setBillRows(rows);
+                  setBillErrors({});
+                }}
+              />
             </Tabs.Content>
           ) : null}
 
@@ -298,7 +370,7 @@ export default function WorkFormPage() {
       </Box>
 
       <Box
-        position="sticky"
+        position={{ base: "static", md: "sticky" }}
         bottom="0"
         bg="white"
         borderTop="1px solid"
@@ -306,9 +378,17 @@ export default function WorkFormPage() {
         px={{ base: 3, md: 6 }}
         py={3}
         mt={3}
+        rounded={{ base: "md", md: "none" }}
       >
         <HStack justify="flex-end">
-          <Button variant="outline" onClick={() => navigate("/works")} disabled={saving}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (hasUnsavedChanges) setConfirmCancelOpen(true);
+              else navigate("/works");
+            }}
+            disabled={saving}
+          >
             Cancel
           </Button>
           <Button colorPalette="blue" onClick={() => void handleSave()} loading={saving} disabled={loading}>
@@ -316,6 +396,32 @@ export default function WorkFormPage() {
           </Button>
         </HStack>
       </Box>
+
+      <ConfirmDialog
+        open={confirmCancelOpen}
+        onOpenChange={setConfirmCancelOpen}
+        title="Discard unsaved changes?"
+        description="Your changes to this work have not been saved."
+        confirmLabel="Discard and leave"
+        cancelLabel="Keep editing"
+        tone="danger"
+        onConfirm={() => navigate("/works")}
+      />
+
+      <ConfirmDialog
+        open={blocker.state === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && blocker.state === "blocked") blocker.reset();
+        }}
+        title="Leave with unsaved changes?"
+        description="Your work changes have not been saved. If you leave now they will be lost."
+        confirmLabel="Leave page"
+        cancelLabel="Stay"
+        tone="danger"
+        onConfirm={() => {
+          if (blocker.state === "blocked") blocker.proceed();
+        }}
+      />
     </Flex>
   );
 }

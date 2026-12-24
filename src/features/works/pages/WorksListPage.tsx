@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Box, Button, Flex, IconButton, Spinner, Table, Text } from "@chakra-ui/react";
+import {
+  Box,
+  Button,
+  Flex,
+  IconButton,
+  Input,
+  NativeSelect,
+  Spinner,
+  Text,
+} from "@chakra-ui/react";
 import {
   CheckCircle,
   CloudUpload,
@@ -8,14 +17,18 @@ import {
   Eye,
   Pencil,
   Plus,
+  Search,
   Trash,
   XCircle,
 } from "lucide-react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
+import { useUrlPagination } from "../../../core/hooks/pagination";
 import { ConfirmDialog } from "../../../core/ui/ConfirmDialog";
-import { EmptyState } from "../../../core/ui/EmptyState";
+import { DataTable, type DataTableColumn } from "../../../core/ui/DataTable";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { PageHeader } from "../../../core/ui/PageHeader";
+import { Pagination } from "../../../core/ui/Pagination";
+import { StatusBadge } from "../../../core/ui/StatusBadge";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { downloadCsv } from "../../../core/utils/csv";
 import { sanitizeReportName } from "../../../core/utils/files";
@@ -26,7 +39,11 @@ import {
   listWorkItems,
 } from "../api";
 import { WorkPreviewDialog } from "../components/WorkPreviewDialog";
-import { aggregateResources, buildAllWorksReportCsv, buildWorkReportCsv } from "../services/report";
+import {
+  aggregateResources,
+  buildAllWorksReportCsv,
+  buildWorkReportCsv,
+} from "../services/report";
 import { uploadToDrive } from "../services/drive";
 import {
   getWorkStatus,
@@ -38,39 +55,29 @@ import {
 } from "../types";
 
 type SyncStatus = "idle" | "syncing" | "success" | "error";
+type WorkSortKey = "work_date" | "work_name" | "cost" | "final_amount";
 
 function isWorkStatus(value: string | null): value is WorkStatus {
   return value !== null && value in WORK_STATUS_LABELS;
 }
 
-function StatusBadge({ status }: { status: WorkStatus }) {
-  const colors = WORK_STATUS_COLORS[status];
-  return (
-    <Box
-      as="span"
-      display="inline-block"
-      px={2}
-      py={0.5}
-      rounded="full"
-      fontSize="xs"
-      fontWeight="600"
-      bg={colors.bg}
-      color={colors.color}
-      whiteSpace="nowrap"
-    >
-      {WORK_STATUS_LABELS[status]}
-    </Box>
-  );
+function truncate(text: string, max = 28): string {
+  return text.length > max ? `${text.slice(0, max)}...` : text;
 }
 
-function truncate(text: string, max = 24): string {
-  return text.length > max ? `${text.slice(0, max)}...` : text;
+function WorkStatusPill({ status }: { status: WorkStatus }) {
+  const colors = WORK_STATUS_COLORS[status];
+  return (
+    <StatusBadge bg={colors.bg} color={colors.color}>
+      {WORK_STATUS_LABELS[status]}
+    </StatusBadge>
+  );
 }
 
 export default function WorksListPage() {
   const navigate = useNavigate();
   const toast = useToast();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [works, setWorks] = useState<WorkItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,14 +85,34 @@ export default function WorksListPage() {
   const [deletingTarget, setDeletingTarget] = useState<WorkItem | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  const [search, setSearch] = useState("");
+  const [sortKey, setSortKey] = useState<WorkSortKey>("work_date");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
 
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewData, setPreviewData] = useState<AggregatedResource[]>([]);
   const [previewTitle, setPreviewTitle] = useState("");
+  const previewRequestRef = useRef(0);
 
   const statusParam = searchParams.get("status");
   const statusFilter = isWorkStatus(statusParam) ? statusParam : null;
+
+  const setStatusFilter = useCallback(
+    (nextStatus: string) => {
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          if (!nextStatus || !isWorkStatus(nextStatus)) next.delete("status");
+          else next.set("status", nextStatus);
+          next.delete("page");
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   const loadWorks = useCallback(async () => {
     setLoading(true);
@@ -104,9 +131,56 @@ export default function WorksListPage() {
     void loadWorks();
   }, [loadWorks]);
 
-  const visibleWorks = statusFilter
-    ? works.filter((work) => getWorkStatus(work) === statusFilter)
-    : works;
+  const filteredWorks = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const list = works.filter((work) => {
+      if (statusFilter && getWorkStatus(work) !== statusFilter) return false;
+      if (!query) return true;
+      const tenderText = work.tender_id !== null ? String(work.tender_id) : "";
+      return (
+        work.work_name.toLowerCase().includes(query) ||
+        tenderText.includes(query)
+      );
+    });
+
+    return [...list].sort((a, b) => {
+      let compare = 0;
+      if (sortKey === "work_name") {
+        compare = a.work_name.localeCompare(b.work_name);
+      } else if (sortKey === "cost") {
+        compare = (a.cost ?? -Infinity) - (b.cost ?? -Infinity);
+      } else if (sortKey === "final_amount") {
+        compare = (a.final_amount ?? -Infinity) - (b.final_amount ?? -Infinity);
+      } else {
+        compare = (a.work_date ?? "").localeCompare(b.work_date ?? "");
+      }
+      if (compare === 0) compare = a.id.localeCompare(b.id);
+      return sortDirection === "asc" ? compare : -compare;
+    });
+  }, [works, search, statusFilter, sortKey, sortDirection]);
+
+  const pagination = useUrlPagination({
+    totalItems: filteredWorks.length,
+    resetKey: `${search.trim().toLowerCase()}|${statusFilter ?? ""}|${sortKey}|${sortDirection}`,
+  });
+
+  const pagedWorks = filteredWorks.slice(
+    pagination.startIndex,
+    pagination.endIndex
+  );
+
+  const handleSort = useCallback(
+    (key: string) => {
+      const nextKey = key as WorkSortKey;
+      if (nextKey === sortKey) {
+        setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
+      } else {
+        setSortKey(nextKey);
+        setSortDirection(nextKey === "work_name" ? "asc" : "desc");
+      }
+    },
+    [sortKey]
+  );
 
   const handleDownloadAll = async () => {
     if (works.length === 0) return;
@@ -160,21 +234,27 @@ export default function WorksListPage() {
   };
 
   const handlePreview = async (work: WorkItem) => {
+    const requestId = previewRequestRef.current + 1;
+    previewRequestRef.current = requestId;
     setPreviewOpen(true);
     setPreviewLoading(true);
     setPreviewTitle(work.work_name);
     setPreviewData([]);
     try {
       const rows = await getWorkResources(work.id);
+      if (previewRequestRef.current !== requestId) return;
       setPreviewData(aggregateResources(rows));
     } catch (err) {
+      if (previewRequestRef.current !== requestId) return;
       toast({
         title: "Could not load preview",
         description: getErrorMessage(err),
         status: "error",
       });
     } finally {
-      setPreviewLoading(false);
+      if (previewRequestRef.current === requestId) {
+        setPreviewLoading(false);
+      }
     }
   };
 
@@ -195,6 +275,181 @@ export default function WorksListPage() {
     }
   };
 
+  const hasFilters = Boolean(search.trim() || statusFilter);
+
+  const columns: DataTableColumn<WorkItem>[] = [
+    {
+      key: "work_name",
+      header: "Work Name",
+      sortable: true,
+      render: (item) => (
+        <Text fontWeight="600" color="gray.800" title={item.work_name}>
+          {truncate(item.work_name)}
+        </Text>
+      ),
+    },
+    {
+      key: "tender_id",
+      header: "Tender ID",
+      render: (item) => item.tender_id ?? "-",
+    },
+    {
+      key: "cost",
+      header: "Cost",
+      align: "right",
+      sortable: true,
+      render: (item) => formatCurrency(item.cost),
+    },
+    {
+      key: "applied_difference",
+      header: "Excess/Less",
+      align: "right",
+      render: (item) =>
+        item.applied_difference !== null ? `${item.applied_difference}%` : "-",
+    },
+    {
+      key: "final_amount",
+      header: "Final Amount",
+      align: "right",
+      sortable: true,
+      render: (item) => formatCurrency(item.final_amount),
+    },
+    {
+      key: "work_date",
+      header: "Work Date",
+      sortable: true,
+      render: (item) => item.work_date ?? "-",
+    },
+    {
+      key: "validity",
+      header: "Validity",
+      render: (item) => (item.validity !== null ? `${item.validity} mo` : "-"),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (item) => <WorkStatusPill status={getWorkStatus(item)} />,
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      render: (item) => (
+        <Flex gap={0.5} whiteSpace="nowrap">
+          <IconButton
+            aria-label={`Preview ${item.work_name}`}
+            size="sm"
+            variant="ghost"
+            onClick={() => void handlePreview(item)}
+          >
+            <Eye size={16} />
+          </IconButton>
+          <IconButton
+            aria-label={`Edit ${item.work_name}`}
+            size="sm"
+            variant="ghost"
+            onClick={() => navigate(`/works/${item.id}`)}
+          >
+            <Pencil size={16} />
+          </IconButton>
+          <IconButton
+            aria-label={`Download ${item.work_name}`}
+            size="sm"
+            variant="ghost"
+            onClick={() => void handleDownloadRow(item)}
+          >
+            <Download size={16} />
+          </IconButton>
+          <IconButton
+            aria-label={`Delete ${item.work_name}`}
+            size="sm"
+            variant="ghost"
+            colorPalette="red"
+            onClick={() => setDeletingTarget(item)}
+          >
+            <Trash size={16} />
+          </IconButton>
+        </Flex>
+      ),
+    },
+  ];
+
+  const renderMobileCard = (item: WorkItem) => {
+    const status = getWorkStatus(item);
+    return (
+      <Box>
+        <Flex justify="space-between" align="flex-start" gap={2} mb={2}>
+          <Text
+            fontWeight="700"
+            fontSize="md"
+            color="gray.800"
+            wordBreak="break-word"
+            title={item.work_name}
+          >
+            {item.work_name}
+          </Text>
+          <WorkStatusPill status={status} />
+        </Flex>
+        <Flex align="center" gap={3} flexWrap="wrap" mb={3}>
+          <Text fontSize="xs" color="gray.500">
+            ID:{" "}
+            <Text as="span" fontWeight="600" color="blue.600">
+              {item.tender_id ?? "—"}
+            </Text>
+          </Text>
+          <Text fontSize="xs" color="gray.500">
+            Cost:{" "}
+            <Text as="span" fontWeight="600" color="purple.600">
+              {formatCurrency(item.cost)}
+            </Text>
+          </Text>
+          {item.final_amount !== null ? (
+            <Text fontSize="xs" color="gray.500">
+              Final:{" "}
+              <Text as="span" fontWeight="600" color="green.600">
+                {formatCurrency(item.final_amount)}
+              </Text>
+            </Text>
+          ) : null}
+        </Flex>
+        <Flex justify="flex-end" gap={1} borderTop="1px solid" borderColor="gray.100" pt={2}>
+          <IconButton
+            aria-label={`Preview ${item.work_name}`}
+            size="sm"
+            variant="ghost"
+            onClick={() => void handlePreview(item)}
+          >
+            <Eye size={16} />
+          </IconButton>
+          <IconButton
+            aria-label={`Edit ${item.work_name}`}
+            size="sm"
+            variant="ghost"
+            onClick={() => navigate(`/works/${item.id}`)}
+          >
+            <Pencil size={16} />
+          </IconButton>
+          <IconButton
+            aria-label={`Download ${item.work_name}`}
+            size="sm"
+            variant="ghost"
+            onClick={() => void handleDownloadRow(item)}
+          >
+            <Download size={16} />
+          </IconButton>
+          <IconButton
+            aria-label={`Delete ${item.work_name}`}
+            size="sm"
+            variant="ghost"
+            colorPalette="red"
+            onClick={() => setDeletingTarget(item)}
+          >
+            <Trash size={16} />
+          </IconButton>
+        </Flex>
+      </Box>
+    );
+  };
+
   return (
     <Box>
       <PageHeader
@@ -202,7 +457,13 @@ export default function WorksListPage() {
         description="Create work orders, track resources and bills, and export reports."
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={() => void handleDownloadAll()} loading={downloading} disabled={works.length === 0}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void handleDownloadAll()}
+              loading={downloading}
+              disabled={works.length === 0}
+            >
               <Download size={16} />
               Download All
             </Button>
@@ -211,7 +472,13 @@ export default function WorksListPage() {
               variant="outline"
               onClick={() => void handleSyncToDrive()}
               disabled={syncStatus === "syncing" || works.length === 0}
-              colorPalette={syncStatus === "success" ? "green" : syncStatus === "error" ? "red" : "blue"}
+              colorPalette={
+                syncStatus === "success"
+                  ? "green"
+                  : syncStatus === "error"
+                  ? "red"
+                  : "blue"
+              }
             >
               {syncStatus === "syncing" ? <Spinner size="xs" /> : null}
               {syncStatus === "success" ? <CheckCircle size={15} /> : null}
@@ -233,157 +500,126 @@ export default function WorksListPage() {
         }
       />
 
-      {statusFilter ? (
-        <Flex
-          mb={4}
-          px={3}
-          py={2}
-          rounded="md"
-          bg="#eef2ff"
-          border="1px solid"
-          borderColor="#c7d2fe"
-          align="center"
-          justify="space-between"
-          gap={2}
-        >
-          <Text fontSize="sm" color="#3730a3">
-            Showing only <strong>{WORK_STATUS_LABELS[statusFilter]}</strong> works
+      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }} mb={4}>
+        <Flex gap={3} wrap="wrap" align="center">
+          <Box flex={{ base: "1 1 100%", sm: "1 1 240px" }} maxW={{ base: "none", sm: "320px" }}>
+            <Flex
+              align="center"
+              gap={2}
+              border="1px solid"
+              borderColor="gray.300"
+              rounded="md"
+              px={3}
+              h="36px"
+              bg="white"
+            >
+              <Search size={15} color="#718096" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search by name or tender ID"
+                aria-label="Search works"
+                border="none"
+                outline="none"
+                p={0}
+                h="auto"
+                bg="transparent"
+                _focus={{ boxShadow: "none" }}
+              />
+            </Flex>
+          </Box>
+
+          <Box minW="160px" flex={{ base: "1 1 100%", sm: "0 1 190px" }}>
+            <NativeSelect.Root size="sm">
+              <NativeSelect.Field
+                aria-label="Filter by status"
+                value={statusFilter ?? ""}
+                h="36px"
+                onChange={(event) => setStatusFilter(event.target.value)}
+              >
+                <option value="">All statuses</option>
+                {(Object.keys(WORK_STATUS_LABELS) as WorkStatus[]).map((status) => (
+                  <option key={status} value={status}>
+                    {WORK_STATUS_LABELS[status]}
+                  </option>
+                ))}
+              </NativeSelect.Field>
+            </NativeSelect.Root>
+          </Box>
+
+          {hasFilters ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("");
+              }}
+            >
+              Clear filters
+            </Button>
+          ) : null}
+
+          <Text fontSize="sm" color="gray.500" ml={{ base: 0, sm: "auto" }}>
+            {filteredWorks.length} of {works.length}
           </Text>
-          <Button size="xs" variant="ghost" onClick={() => navigate("/works")}>
-            Clear filter
-          </Button>
         </Flex>
-      ) : null}
+      </Box>
 
       <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }}>
         {error ? (
           <ErrorState message={error} onRetry={() => void loadWorks()} />
         ) : (
-          <>
-            <Box display={{ base: "block", md: "none" }}>
-              {loading ? (
-                <Text color="gray.400" textAlign="center" py={8}>Loading...</Text>
-              ) : visibleWorks.length === 0 ? (
-                <EmptyState title="No work items found" description="Create a work order to get started." />
+          <DataTable
+            columns={columns}
+            rows={pagedWorks}
+            getRowKey={(item) => item.id}
+            loading={loading}
+            loadingLabel="Loading works..."
+            tableMinWidth="920px"
+            sort={{ key: sortKey, direction: sortDirection, onSort: handleSort }}
+            renderMobileCard={renderMobileCard}
+            emptyTitle={works.length === 0 ? "No work items yet" : "No matching work items"}
+            emptyDescription={
+              works.length === 0
+                ? "Create a work order to track resources, bills and attachments."
+                : "Try changing your search or status filter."
+            }
+            emptyAction={
+              works.length === 0 ? (
+                <Button size="sm" colorPalette="blue" onClick={() => navigate("/works/new")}>
+                  <Plus size={15} />
+                  Create work
+                </Button>
               ) : (
-                <Box display="flex" flexDirection="column" gap={3}>
-                  {visibleWorks.map((item) => {
-                    const status = getWorkStatus(item);
-                    return (
-                      <Box
-                        key={item.id}
-                        bg="white"
-                        border="1px solid"
-                        borderColor="gray.200"
-                        borderRadius="12px"
-                        p={4}
-                        shadow="sm"
-                        position="relative"
-                      >
-                        <Text fontWeight="700" fontSize="md" color="gray.800" mb={1} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" maxW="calc(100% - 48px)" title={item.work_name}>
-                          {item.work_name}
-                        </Text>
-                        <Box mb={2}>
-                          <StatusBadge status={status} />
-                        </Box>
-                        <Flex align="center" gap={3} flexWrap="wrap">
-                          <Text fontSize="xs" color="gray.500">
-                            ID: <Text as="span" fontWeight="600" color="blue.600">{item.tender_id ?? "—"}</Text>
-                          </Text>
-                          <Text fontSize="xs" color="gray.500">
-                            Cost: <Text as="span" fontWeight="600" color="purple.600">{formatCurrency(item.cost)}</Text>
-                          </Text>
-                          {item.final_amount !== null ? (
-                            <Text fontSize="xs" color="gray.500">
-                              Final: <Text as="span" fontWeight="600" color="green.600">{formatCurrency(item.final_amount)}</Text>
-                            </Text>
-                          ) : null}
-                        </Flex>
-                        <Flex position="absolute" bottom={3} right={3} gap={0} align="center">
-                          <IconButton aria-label="Preview" size="sm" variant="ghost" onClick={() => void handlePreview(item)}>
-                            <Eye size={16} />
-                          </IconButton>
-                          <IconButton aria-label="Edit" size="sm" variant="ghost" onClick={() => navigate(`/works/${item.id}`)}>
-                            <Pencil size={16} />
-                          </IconButton>
-                          <IconButton aria-label="Download" size="sm" variant="ghost" onClick={() => void handleDownloadRow(item)}>
-                            <Download size={16} />
-                          </IconButton>
-                          <IconButton aria-label="Delete" size="sm" variant="ghost" colorPalette="red" onClick={() => setDeletingTarget(item)}>
-                            <Trash size={16} />
-                          </IconButton>
-                        </Flex>
-                        <Box h="32px" />
-                      </Box>
-                    );
-                  })}
-                </Box>
-              )}
-            </Box>
-
-            <Box display={{ base: "none", md: "block" }} overflowX="auto">
-              <Table.Root size="sm">
-                <Table.Header>
-                  <Table.Row>
-                    <Table.ColumnHeader>Work Name</Table.ColumnHeader>
-                    <Table.ColumnHeader>Tender ID</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="end">Cost</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="end">Excess/Less</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="end">Final Amount</Table.ColumnHeader>
-                    <Table.ColumnHeader>Validity</Table.ColumnHeader>
-                    <Table.ColumnHeader>Status</Table.ColumnHeader>
-                    <Table.ColumnHeader>Actions</Table.ColumnHeader>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {loading ? (
-                    <Table.Row>
-                      <Table.Cell colSpan={8}>Loading...</Table.Cell>
-                    </Table.Row>
-                  ) : visibleWorks.length === 0 ? (
-                    <Table.Row>
-                      <Table.Cell colSpan={8} py={2}>
-                        <EmptyState
-                          title="No work items found"
-                          description={statusFilter ? "Try clearing the status filter." : "Create a work order to get started."}
-                        />
-                      </Table.Cell>
-                    </Table.Row>
-                  ) : (
-                    visibleWorks.map((item) => (
-                      <Table.Row key={item.id}>
-                        <Table.Cell title={item.work_name}>{truncate(item.work_name)}</Table.Cell>
-                        <Table.Cell>{item.tender_id ?? "-"}</Table.Cell>
-                        <Table.Cell textAlign="end">{formatCurrency(item.cost)}</Table.Cell>
-                        <Table.Cell textAlign="end">
-                          {item.applied_difference !== null ? `${item.applied_difference}%` : "-"}
-                        </Table.Cell>
-                        <Table.Cell textAlign="end">{formatCurrency(item.final_amount)}</Table.Cell>
-                        <Table.Cell>{item.validity ?? "-"}</Table.Cell>
-                        <Table.Cell>
-                          <StatusBadge status={getWorkStatus(item)} />
-                        </Table.Cell>
-                        <Table.Cell whiteSpace="nowrap">
-                          <IconButton aria-label="Preview" size="sm" variant="ghost" onClick={() => void handlePreview(item)}>
-                            <Eye size={16} />
-                          </IconButton>
-                          <IconButton aria-label="Edit" size="sm" variant="ghost" onClick={() => navigate(`/works/${item.id}`)}>
-                            <Pencil size={16} />
-                          </IconButton>
-                          <IconButton aria-label="Download" size="sm" variant="ghost" onClick={() => void handleDownloadRow(item)}>
-                            <Download size={16} />
-                          </IconButton>
-                          <IconButton aria-label="Delete" size="sm" variant="ghost" colorPalette="red" onClick={() => setDeletingTarget(item)}>
-                            <Trash size={16} />
-                          </IconButton>
-                        </Table.Cell>
-                      </Table.Row>
-                    ))
-                  )}
-                </Table.Body>
-              </Table.Root>
-            </Box>
-          </>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSearch("");
+                    setStatusFilter("");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )
+            }
+            pagination={
+              <Box w="100%">
+                <Pagination
+                  page={pagination.page}
+                  pageCount={pagination.pageCount}
+                  pageSize={pagination.pageSize}
+                  totalItems={pagination.totalItems}
+                  startIndex={pagination.startIndex}
+                  endIndex={pagination.endIndex}
+                  itemLabel="works"
+                  onPageChange={pagination.setPage}
+                  onPageSizeChange={pagination.setPageSize}
+                />
+              </Box>
+            }
+          />
         )}
       </Box>
 

@@ -1,14 +1,16 @@
 import { Box, Button, Flex, HStack, IconButton, Input, Stack, Table, Text } from "@chakra-ui/react";
 import { Plus, Trash2 } from "lucide-react";
-import { formatIndianNumber, toISODate } from "../../../core/utils/format";
+import { formatCurrency, formatIndianNumber, toISODate } from "../../../core/utils/format";
 import type { BillRow } from "../types";
+import type { BillRowErrors } from "../validation";
 
 interface WorkFinancialsTabProps {
   rows: BillRow[];
   onChange: (rows: BillRow[]) => void;
+  errors?: Record<number, BillRowErrors>;
 }
 
-export function WorkFinancialsTab({ rows, onChange }: WorkFinancialsTabProps) {
+export function WorkFinancialsTab({ rows, onChange, errors = {} }: WorkFinancialsTabProps) {
   const totals = rows.reduce(
     (acc, row) => {
       acc.submitted += Number(row.submitted_bill || 0);
@@ -63,13 +65,13 @@ export function WorkFinancialsTab({ rows, onChange }: WorkFinancialsTabProps) {
         >
           <Stack gap={1}>
             <Text>
-              Submitted: <strong>{formatIndianNumber(totals.submitted, "0")}</strong>
+              Submitted: <strong>{formatCurrency(totals.submitted)}</strong>
             </Text>
             <Text>
-              Approved: <strong>{formatIndianNumber(totals.approved, "0")}</strong>
+              Approved: <strong>{formatCurrency(totals.approved)}</strong>
             </Text>
             <Text>
-              Pending: <strong>{formatIndianNumber(totals.pending, "0")}</strong>
+              Pending: <strong>{formatCurrency(totals.pending)}</strong>
             </Text>
           </Stack>
         </Box>
@@ -101,21 +103,34 @@ export function WorkFinancialsTab({ rows, onChange }: WorkFinancialsTabProps) {
                 </Table.Cell>
               </Table.Row>
             ) : (
-              rows.map((row, index) => (
+              rows.map((row, index) => {
+                const rowErrors = errors[index] ?? {};
+                return (
                 <Table.Row key={index}>
                   <Table.Cell minW="120px">
                     <Input
                       size="sm"
                       type="number"
+                      min={0}
+                      step="any"
                       value={row.submitted_bill}
+                      aria-invalid={Boolean(rowErrors.submitted_bill) || undefined}
+                      borderColor={rowErrors.submitted_bill ? "red.400" : undefined}
                       onChange={(event) => updateRow(index, "submitted_bill", event.target.value)}
                     />
+                    {rowErrors.submitted_bill ? (
+                      <Text fontSize="xs" color="red.600" mt={1}>
+                        {rowErrors.submitted_bill}
+                      </Text>
+                    ) : null}
                   </Table.Cell>
                   <Table.Cell minW="150px">
                     <Input
                       size="sm"
                       type="date"
                       value={row.submitted_date}
+                      aria-invalid={Boolean(rowErrors.submitted_date) || undefined}
+                      borderColor={rowErrors.submitted_date ? "red.400" : undefined}
                       onChange={(event) => updateRow(index, "submitted_date", event.target.value)}
                     />
                   </Table.Cell>
@@ -123,17 +138,33 @@ export function WorkFinancialsTab({ rows, onChange }: WorkFinancialsTabProps) {
                     <Input
                       size="sm"
                       type="number"
+                      min={0}
+                      step="any"
                       value={row.approved_bill}
+                      aria-invalid={Boolean(rowErrors.approved_bill) || undefined}
+                      borderColor={rowErrors.approved_bill ? "red.400" : undefined}
                       onChange={(event) => updateRow(index, "approved_bill", event.target.value)}
                     />
+                    {rowErrors.approved_bill ? (
+                      <Text fontSize="xs" color="red.600" mt={1}>
+                        {rowErrors.approved_bill}
+                      </Text>
+                    ) : null}
                   </Table.Cell>
                   <Table.Cell minW="150px">
                     <Input
                       size="sm"
                       type="date"
                       value={row.approved_date}
+                      aria-invalid={Boolean(rowErrors.approved_date) || undefined}
+                      borderColor={rowErrors.approved_date ? "red.400" : undefined}
                       onChange={(event) => updateRow(index, "approved_date", event.target.value)}
                     />
+                    {rowErrors.approved_date ? (
+                      <Text fontSize="xs" color="red.600" mt={1}>
+                        {rowErrors.approved_date}
+                      </Text>
+                    ) : null}
                   </Table.Cell>
                   <Table.Cell minW="120px">
                     <Input
@@ -155,7 +186,8 @@ export function WorkFinancialsTab({ rows, onChange }: WorkFinancialsTabProps) {
                     </IconButton>
                   </Table.Cell>
                 </Table.Row>
-              ))
+                );
+              })
             )}
           </Table.Body>
         </Table.Root>

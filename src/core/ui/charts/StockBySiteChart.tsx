@@ -1,5 +1,6 @@
 import { formatIndianNumber } from "../../utils/format";
 import { CHART_COLORS, truncateLabel } from "./chartUtils";
+import { useChartWidth } from "./useChartWidth";
 
 export interface StockChartResource {
   resource: string;
@@ -24,20 +25,21 @@ export function StockBySiteChart({ data }: StockBySiteChartProps) {
     siteColor.set(site, CHART_COLORS[index % CHART_COLORS.length]);
   });
 
+  const { ref, width } = useChartWidth(520);
   const maxTotal = Math.max(...data.map((item) => item.total), 1);
   const rowHeight = 46;
-  const width = 640;
   const labelWidth = 150;
   const valueWidth = 60;
   const chartWidth = width - labelWidth - valueWidth - 12;
   const height = data.length * rowHeight + 16;
 
   return (
-    <div>
+    <div ref={ref} style={{ width: "100%", overflowX: "auto" }}>
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        width="100%"
+        width={width}
         height={height}
+        style={{ display: "block", maxWidth: "none" }}
         role="img"
         aria-label="Stock by site chart"
       >

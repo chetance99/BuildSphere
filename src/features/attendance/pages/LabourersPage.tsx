@@ -9,29 +9,27 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { Pencil, Plus, Search } from "lucide-react";
+import { useUrlPagination } from "../../../core/hooks/pagination";
 import { DataTable, type DataTableColumn } from "../../../core/ui/DataTable";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { PageHeader } from "../../../core/ui/PageHeader";
+import { Pagination } from "../../../core/ui/Pagination";
+import { StatusBadge } from "../../../core/ui/StatusBadge";
 import { formatIndianNumber } from "../../../core/utils/format";
 import { LabourerFormModal } from "../components/LabourerFormModal";
 import { useAttendanceSites, useLabourers } from "../hooks";
 import type { Labourer } from "../types";
 
-function StatusBadge({ active }: { active: boolean }) {
+type LabourerSortKey = "name" | "daily_wage";
+
+function LabourerStatusBadge({ active }: { active: boolean }) {
   return (
-    <Box
-      as="span"
-      display="inline-block"
-      px={2}
-      py={0.5}
-      rounded="full"
-      fontSize="xs"
-      fontWeight="600"
+    <StatusBadge
       bg={active ? "#dcfce7" : "#e2e8f0"}
       color={active ? "#166534" : "#475569"}
     >
       {active ? "Active" : "Inactive"}
-    </Box>
+    </StatusBadge>
   );
 }
 
@@ -41,6 +39,8 @@ export default function LabourersPage() {
 
   const [search, setSearch] = useState("");
   const [siteFilter, setSiteFilter] = useState("all");
+  const [sortKey, setSortKey] = useState<LabourerSortKey>("name");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [formOpen, setFormOpen] = useState(false);
   const [editingLabourer, setEditingLabourer] = useState<Labourer | null>(null);
 
@@ -69,21 +69,57 @@ export default function LabourersPage() {
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return labourersState.labourers.filter((labourer) => {
+    const list = labourersState.labourers.filter((labourer) => {
       if (siteFilter === "unassigned") {
         if (labourer.site_id !== null) return false;
       } else if (siteFilter !== "all" && labourer.site_id !== siteFilter) {
         return false;
       }
-      if (query && !labourer.name.toLowerCase().includes(query)) return false;
+      if (
+        query &&
+        !labourer.name.toLowerCase().includes(query) &&
+        !(labourer.trade ?? "").toLowerCase().includes(query) &&
+        !(labourer.phone ?? "").includes(query)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [labourersState.labourers, search, siteFilter]);
+
+    return [...list].sort((a, b) => {
+      const compare =
+        sortKey === "daily_wage"
+          ? a.daily_wage - b.daily_wage
+          : a.name.localeCompare(b.name);
+      return sortDirection === "asc" ? compare : -compare;
+    });
+  }, [labourersState.labourers, search, siteFilter, sortKey, sortDirection]);
+
+  const pagination = useUrlPagination({
+    totalItems: filtered.length,
+    resetKey: `${search.trim().toLowerCase()}|${siteFilter}|${sortKey}|${sortDirection}`,
+  });
+
+  const pagedLabourers = filtered.slice(pagination.startIndex, pagination.endIndex);
+
+  const handleSort = useCallback(
+    (key: string) => {
+      const nextKey = key as LabourerSortKey;
+      if (nextKey === sortKey) {
+        setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
+      } else {
+        setSortKey(nextKey);
+        setSortDirection(nextKey === "name" ? "asc" : "desc");
+      }
+    },
+    [sortKey]
+  );
 
   const columns: DataTableColumn<Labourer>[] = [
     {
       key: "name",
       header: "Name",
+      sortable: true,
       render: (labourer) => <strong>{labourer.name}</strong>,
     },
     {
@@ -97,9 +133,10 @@ export default function LabourersPage() {
       render: (labourer) => labourer.trade || "-",
     },
     {
-      key: "wage",
+      key: "daily_wage",
       header: "Daily Wage",
       align: "right",
+      sortable: true,
       render: (labourer) => `₹${formatIndianNumber(labourer.daily_wage, "0")}`,
     },
     {
@@ -110,7 +147,7 @@ export default function LabourersPage() {
     {
       key: "status",
       header: "Status",
-      render: (labourer) => <StatusBadge active={labourer.is_active} />,
+      render: (labourer) => <LabourerStatusBadge active={labourer.is_active} />,
     },
     {
       key: "actions",
@@ -128,8 +165,43 @@ export default function LabourersPage() {
     },
   ];
 
+  const renderMobileCard = (labourer: Labourer) => (
+    <Box>
+      <Flex justify="space-between" align="flex-start" gap={2} mb={2}>
+        <Box minW={0}>
+          <Text fontWeight="700" fontSize="md" color="gray.800" wordBreak="break-word">
+            {labourer.name}
+          </Text>
+          <Text fontSize="xs" color="gray.500">
+            {labourer.trade || "No trade"} · {labourer.site_name || "Unassigned"}
+          </Text>
+        </Box>
+        <LabourerStatusBadge active={labourer.is_active} />
+      </Flex>
+      <Flex justify="space-between" align="center" gap={2} mb={2}>
+        <Text fontSize="xs" color="gray.600">
+          {labourer.phone || "No phone"}
+        </Text>
+        <Text fontSize="sm" fontWeight="600" color="gray.800">
+          ₹{formatIndianNumber(labourer.daily_wage, "0")}/day
+        </Text>
+      </Flex>
+      <Flex justify="flex-end" borderTop="1px solid" borderColor="gray.100" pt={2}>
+        <IconButton
+          aria-label={`Edit ${labourer.name}`}
+          size="sm"
+          variant="ghost"
+          onClick={() => openEdit(labourer)}
+        >
+          <Pencil size={16} />
+        </IconButton>
+      </Flex>
+    </Box>
+  );
+
   const error = labourersState.error ?? sitesState.error;
   const loading = labourersState.loading || sitesState.loading;
+  const hasFilters = Boolean(search.trim() || siteFilter !== "all");
 
   const retry = () => {
     void labourersState.reload();
@@ -166,7 +238,8 @@ export default function LabourersPage() {
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name"
+                placeholder="Search by name, trade or phone"
+                aria-label="Search labourers"
                 border="none"
                 outline="none"
                 p={0}
@@ -180,6 +253,7 @@ export default function LabourersPage() {
           <Box minW="180px" flex={{ base: "1 1 100%", sm: "0 1 220px" }}>
             <NativeSelect.Root size="sm">
               <NativeSelect.Field
+                aria-label="Filter by site"
                 value={siteFilter}
                 onChange={(event) => setSiteFilter(event.target.value)}
                 h="36px"
@@ -196,8 +270,21 @@ export default function LabourersPage() {
             </NativeSelect.Root>
           </Box>
 
+          {hasFilters ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => {
+                setSearch("");
+                setSiteFilter("all");
+              }}
+            >
+              Clear filters
+            </Button>
+          ) : null}
+
           <Text fontSize="sm" color="gray.500" ml={{ base: 0, sm: "auto" }}>
-            Showing {filtered.length} of {labourersState.labourers.length}
+            {filtered.length} of {labourersState.labourers.length}
           </Text>
         </Flex>
       </Box>
@@ -208,9 +295,13 @@ export default function LabourersPage() {
         ) : (
           <DataTable
             columns={columns}
-            rows={filtered}
+            rows={pagedLabourers}
             getRowKey={(labourer) => labourer.id}
             loading={loading}
+            loadingLabel="Loading labourers..."
+            tableMinWidth="680px"
+            sort={{ key: sortKey, direction: sortDirection, onSort: handleSort }}
+            renderMobileCard={renderMobileCard}
             emptyTitle={
               labourersState.labourers.length === 0
                 ? "No labourers yet"
@@ -220,6 +311,40 @@ export default function LabourersPage() {
               labourersState.labourers.length === 0
                 ? "Add a labourer to start marking attendance."
                 : "Try changing the search text or site filter."
+            }
+            emptyAction={
+              labourersState.labourers.length === 0 ? (
+                <Button size="sm" colorPalette="blue" onClick={openCreate}>
+                  <Plus size={15} />
+                  Add labourer
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSearch("");
+                    setSiteFilter("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )
+            }
+            pagination={
+              <Box w="100%">
+                <Pagination
+                  page={pagination.page}
+                  pageCount={pagination.pageCount}
+                  pageSize={pagination.pageSize}
+                  totalItems={pagination.totalItems}
+                  startIndex={pagination.startIndex}
+                  endIndex={pagination.endIndex}
+                  itemLabel="labourers"
+                  onPageChange={pagination.setPage}
+                  onPageSizeChange={pagination.setPageSize}
+                />
+              </Box>
             }
           />
         )}

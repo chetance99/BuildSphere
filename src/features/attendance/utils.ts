@@ -1,4 +1,9 @@
-import type { AttendanceExportRow, AttendanceStatus, Labourer } from "./types";
+import type {
+  AttendanceExportRow,
+  AttendanceStatus,
+  AttendanceUpsertRow,
+  Labourer,
+} from "./types";
 
 export function getManDays(status: AttendanceStatus): number {
   if (status === "present" || status === "overtime") return 1;
@@ -100,6 +105,48 @@ export function buildLabourerSummaries(
   });
 
   return summaries;
+}
+
+export interface AttendanceSheetRow {
+  labourerId: string;
+  status: AttendanceStatus | "";
+  overtimeHours: string;
+  note: string;
+  existing: boolean;
+}
+
+export interface AttendanceSavePlan {
+  rows: AttendanceUpsertRow[];
+  deleteLabourerIds: string[];
+}
+
+export function buildAttendanceSavePlan(
+  rows: AttendanceSheetRow[],
+  siteId: string,
+  date: string,
+  now: Date = new Date()
+): AttendanceSavePlan {
+  const updatedAt = now.toISOString();
+  const upsertRows: AttendanceUpsertRow[] = [];
+  const deleteLabourerIds: string[] = [];
+
+  rows.forEach((row) => {
+    if (row.status === "") {
+      if (row.existing) deleteLabourerIds.push(row.labourerId);
+      return;
+    }
+    upsertRows.push({
+      labourer_id: row.labourerId,
+      site_id: siteId,
+      date,
+      status: row.status,
+      overtime_hours: row.status === "overtime" ? Number(row.overtimeHours) : 0,
+      note: row.note.trim() ? row.note.trim() : null,
+      updated_at: updatedAt,
+    });
+  });
+
+  return { rows: upsertRows, deleteLabourerIds };
 }
 
 export function validateDateRange(from: string, to: string): string | null {
