@@ -1,4 +1,12 @@
+import { Cell, Label, Pie, PieChart } from "recharts";
 import { formatIndianNumber } from "../../utils/format";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "../primitives/chart";
+import { TooltipRow } from "./TooltipRow";
 
 export interface DonutDatum {
   label: string;
@@ -6,65 +14,81 @@ export interface DonutDatum {
   color: string;
 }
 
-interface DonutChartProps {
-  data: DonutDatum[];
-  size?: number;
-}
-
-export function DonutChart({ data, size = 190 }: DonutChartProps) {
-  const total = data.reduce((sum, item) => sum + (item.value > 0 ? item.value : 0), 0);
-  const radius = 70;
-  const circumference = 2 * Math.PI * radius;
-  let offset = 0;
+/** A donut with its total in the middle and a legend that lists every value. */
+export function DonutChart({ data }: { data: DonutDatum[] }) {
+  const total = data.reduce((sum, item) => sum + Math.max(item.value, 0), 0);
+  const config: ChartConfig = Object.fromEntries(
+    data.map((item) => [item.label, { label: item.label, color: item.color }])
+  );
 
   return (
-    <svg
-      viewBox="0 0 200 200"
-      width={size}
-      height={size}
-      role="img"
-      aria-label="Donut chart"
-    >
-      <circle
-        cx={100}
-        cy={100}
-        r={radius}
-        fill="none"
-        stroke="#edf2f7"
-        strokeWidth={26}
-      />
-      {total > 0
-        ? data.map((item) => {
-            const value = item.value > 0 ? item.value : 0;
-            if (value === 0) return null;
-            const fraction = value / total;
-            const dash = fraction * circumference;
-            const segment = (
-              <circle
-                key={item.label}
-                cx={100}
-                cy={100}
-                r={radius}
-                fill="none"
-                stroke={item.color}
-                strokeWidth={26}
-                strokeDasharray={`${dash} ${circumference - dash}`}
-                strokeDashoffset={-offset}
-                transform="rotate(-90 100 100)"
-              >
-                <title>{`${item.label}: ${formatIndianNumber(value)}`}</title>
-              </circle>
-            );
-            offset += dash;
-            return segment;
-          })
-        : null}
-      <text x={100} y={96} textAnchor="middle" fontSize={22} fontWeight={700} fill="#1a202c">
-        {formatIndianNumber(total)}
-      </text>
-      <text x={100} y={115} textAnchor="middle" fontSize={10} fill="#718096">
-        Total
-      </text>
-    </svg>
+    <div className="flex flex-col items-center justify-center gap-6 py-2 sm:flex-row">
+      <ChartContainer config={config} className="aspect-square h-48">
+        <PieChart accessibilityLayer>
+          <ChartTooltip
+            content={
+              <ChartTooltipContent
+                hideLabel
+                formatter={(value, name, item) => (
+                  <TooltipRow
+                    color={(item.payload as DonutDatum).color}
+                    name={String(name)}
+                    value={formatIndianNumber(Number(value))}
+                  />
+                )}
+              />
+            }
+          />
+          <Pie
+            data={data.filter((item) => item.value > 0)}
+            dataKey="value"
+            nameKey="label"
+            innerRadius={58}
+            outerRadius={84}
+            stroke="var(--card)"
+            strokeWidth={2}
+            isAnimationActive={false}
+          >
+            {data
+              .filter((item) => item.value > 0)
+              .map((item) => (
+                <Cell key={item.label} fill={item.color} />
+              ))}
+            <Label
+              position="center"
+              content={({ viewBox }) => {
+                if (!viewBox || !("cx" in viewBox)) return null;
+                const { cx, cy } = viewBox;
+                return (
+                  <text x={cx} y={cy} textAnchor="middle">
+                    <tspan x={cx} y={cy} className="fill-foreground text-2xl font-semibold">
+                      {formatIndianNumber(total)}
+                    </tspan>
+                    <tspan x={cx} y={(cy ?? 0) + 18} className="fill-muted-foreground text-xs">
+                      Total
+                    </tspan>
+                  </text>
+                );
+              }}
+            />
+          </Pie>
+        </PieChart>
+      </ChartContainer>
+
+      <ul className="flex w-full flex-col gap-2 sm:w-44">
+        {data.map((item) => (
+          <li key={item.label} className="flex items-center justify-between gap-4 text-sm">
+            <span className="flex items-center gap-2 text-muted-foreground">
+              <span
+                className="size-2.5 shrink-0 rounded-[2px]"
+                style={{ background: item.color }}
+              />
+              {item.label}
+            </span>
+            <span className="font-semibold tabular-nums">{item.value}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -1,3 +1,5 @@
+/* TEMPORARY while Chakra is still loaded: keep its reset below Tailwind utilities. */
+@layer reset, theme, base, tokens, recipes, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";

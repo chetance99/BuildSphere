@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ChakraProvider, createSystem, defaultConfig } from "@chakra-ui/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { render } from "@testing-library/react";
 
@@ -21,8 +20,6 @@ vi.mock("../api", () => apiMocks);
 
 import DashboardPage from "./DashboardPage";
 
-const system = createSystem(defaultConfig);
-
 function LocationDisplay() {
   const location = useLocation();
   return <div data-testid="location">{location.pathname + location.search}</div>;
@@ -30,15 +27,13 @@ function LocationDisplay() {
 
 function renderDashboard() {
   return render(
-    <ChakraProvider value={system}>
-      <MemoryRouter initialEntries={["/"]}>
-        <Routes>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/works" element={<div>Works list route</div>} />
-        </Routes>
-        <LocationDisplay />
-      </MemoryRouter>
-    </ChakraProvider>
+    <MemoryRouter initialEntries={["/"]}>
+      <Routes>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/works" element={<div>Works list route</div>} />
+      </Routes>
+      <LocationDisplay />
+    </MemoryRouter>
   );
 }
 

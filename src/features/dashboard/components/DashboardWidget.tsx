@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { Box, Flex, Spinner, Text } from "@chakra-ui/react";
+import { cn } from "../../../core/lib/utils";
 import { EmptyState } from "../../../core/ui/EmptyState";
 import { ErrorState } from "../../../core/ui/ErrorState";
+import { Card } from "../../../core/ui/primitives/card";
+import { Spinner } from "../../../core/ui/primitives/spinner";
 
 interface DashboardWidgetProps {
   title: string;
@@ -13,7 +15,7 @@ interface DashboardWidgetProps {
   emptyTitle?: string;
   emptyDescription?: string;
   children: ReactNode;
-  minH?: string;
+  bodyClassName?: string;
 }
 
 export function DashboardWidget({
@@ -26,45 +28,29 @@ export function DashboardWidget({
   emptyTitle = "No data yet",
   emptyDescription,
   children,
-  minH = "240px",
+  bodyClassName = "min-h-60",
 }: DashboardWidgetProps) {
   return (
-    <Box
-      bg="white"
-      rounded="md"
-      shadow="sm"
-      p={{ base: 3, md: 4 }}
-      h="100%"
-      display="flex"
-      flexDirection="column"
-    >
-      <Flex justify="space-between" align="flex-start" gap={2} mb={3}>
-        <Box minW={0}>
-          <Text fontWeight="700" color="gray.800" fontSize="md">
-            {title}
-          </Text>
-          {subtitle ? (
-            <Text fontSize="xs" color="gray.500" mt={0.5}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </Box>
-      </Flex>
+    <Card className="h-full min-w-0 px-4">
+      <div>
+        <h2 className="text-base font-semibold">{title}</h2>
+        {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
+      </div>
 
-      <Box flex="1" minH={minH} display="flex" flexDirection="column" justifyContent="center">
+      <div className={cn("flex flex-1 flex-col justify-center", bodyClassName)}>
         {loading ? (
-          <Flex align="center" justify="center" gap={2} color="gray.500" py={8}>
-            <Spinner size="sm" />
-            <Text fontSize="sm">Loading...</Text>
-          </Flex>
+          <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+            <Spinner />
+            <span>Loading...</span>
+          </div>
         ) : error ? (
           <ErrorState message={error} onRetry={onRetry} compact />
         ) : isEmpty ? (
           <EmptyState compact title={emptyTitle} description={emptyDescription} />
         ) : (
-          <Box w="100%">{children}</Box>
+          <div className="w-full min-w-0">{children}</div>
         )}
-      </Box>
-    </Box>
+      </div>
+    </Card>
   );
 }
