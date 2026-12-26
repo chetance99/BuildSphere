@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useBlocker, useNavigate, useParams } from "react-router-dom";
-import {
-  Box,
-  Button,
-  Flex,
-  HStack,
-  Spinner,
-  Tabs,
-  Text,
-} from "@chakra-ui/react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
 import { ConfirmDialog } from "../../../core/ui/ConfirmDialog";
 import { PageHeader } from "../../../core/ui/PageHeader";
+import { Button } from "../../../core/ui/primitives/button";
+import { Card } from "../../../core/ui/primitives/card";
+import { Spinner } from "../../../core/ui/primitives/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../core/ui/primitives/tabs";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { formatIndianNumber, toISODate } from "../../../core/utils/format";
 import { hasErrors } from "../../../core/utils/validation";
@@ -277,19 +272,14 @@ export default function WorkFormPage() {
     }
   };
 
+  const attachmentCount = attachments.queue.length + attachments.existing.length;
+
   return (
-    <Flex direction="column" h="100%">
+    <div className="flex flex-col">
       {(saving || loading) && (
-        <Flex
-          position="fixed"
-          inset="0"
-          bg="rgba(255,255,255,0.8)"
-          zIndex={9999}
-          align="center"
-          justify="center"
-        >
-          <Spinner size="xl" />
-        </Flex>
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/80">
+          <Spinner className="size-9 text-primary" />
+        </div>
       )}
 
       <PageHeader
@@ -301,105 +291,38 @@ export default function WorkFormPage() {
         }
       />
 
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }} flex="1">
-        <Tabs.Root
-          value={tab}
-          colorPalette="purple"
-          variant="line"
-          onValueChange={(details) => {
-            if (details.value) setTab(details.value);
-          }}
-        >
-          <Tabs.List
-            className="hide-scrollbar"
-            w="100%"
-            gap={1}
-            mb={6}
-            borderBottom="1px solid"
-            borderColor="gray.200"
-            overflowX="auto"
-            overflowY="hidden"
-          >
-            <Tabs.Trigger
-              value="work"
-              whiteSpace="nowrap"
-              flexShrink={0}
-              px={{ base: 3, sm: 4 }}
-              py={3}
-              fontSize="sm"
-              fontWeight="600"
-              color="gray.500"
-              _hover={{ color: "purple.600" }}
-              _selected={{ color: "purple.700" }}
-            >
-              Work Details
-            </Tabs.Trigger>
-            {!isNew ? (
-              <Tabs.Trigger
-                value="resources"
-                whiteSpace="nowrap"
-                flexShrink={0}
-                px={{ base: 3, sm: 4 }}
-                py={3}
-                fontSize="sm"
-                fontWeight="600"
-                color="gray.500"
-                _hover={{ color: "purple.600" }}
-                _selected={{ color: "purple.700" }}
-              >
-                Resource Details
-              </Tabs.Trigger>
-            ) : null}
-            {!isNew ? (
-              <Tabs.Trigger
-                value="financials"
-                whiteSpace="nowrap"
-                flexShrink={0}
-                px={{ base: 3, sm: 4 }}
-                py={3}
-                fontSize="sm"
-                fontWeight="600"
-                color="gray.500"
-                _hover={{ color: "purple.600" }}
-                _selected={{ color: "purple.700" }}
-              >
-                Financials
-              </Tabs.Trigger>
-            ) : null}
-            <Tabs.Trigger
-              value="attachments"
-              whiteSpace="nowrap"
-              flexShrink={0}
-              px={{ base: 3, sm: 4 }}
-              py={3}
-              fontSize="sm"
-              fontWeight="600"
-              color="gray.500"
-              _hover={{ color: "purple.600" }}
-              _selected={{ color: "purple.700" }}
-            >
-              Attachments
-              {attachments.queue.length + attachments.existing.length > 0
-                ? ` (${attachments.queue.length + attachments.existing.length})`
-                : ""}
-            </Tabs.Trigger>
-          </Tabs.List>
+      <Card className="px-4">
+        <Tabs value={tab} onValueChange={setTab}>
+          <div className="hide-scrollbar mb-4 overflow-x-auto border-b">
+            <TabsList variant="line" className="h-10">
+              <TabsTrigger value="work">Work Details</TabsTrigger>
+              {!isNew ? <TabsTrigger value="resources">Resource Details</TabsTrigger> : null}
+              {!isNew ? <TabsTrigger value="financials">Financials</TabsTrigger> : null}
+              <TabsTrigger value="attachments">
+                Attachments
+                {attachmentCount > 0 ? ` (${attachmentCount})` : ""}
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
-          <Tabs.Content value="work">
+          <TabsContent value="work">
             <WorkForm values={values} errors={errors} onChange={handleFormChange} />
-          </Tabs.Content>
+          </TabsContent>
 
           {!isNew ? (
-            <Tabs.Content value="resources">
+            <TabsContent value="resources">
               {resourcesMaster.error ? (
-                <Flex align="center" gap={3} mb={3} wrap="wrap">
-                  <Text fontSize="sm" color="red.600">
-                    {resourcesMaster.error}
-                  </Text>
-                  <Button size="xs" variant="outline" onClick={() => void resourcesMaster.reload()}>
+                <div className="mb-3 flex flex-wrap items-center gap-3">
+                  <p className="text-sm text-destructive">{resourcesMaster.error}</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void resourcesMaster.reload()}
+                  >
                     Retry
                   </Button>
-                </Flex>
+                </div>
               ) : null}
               <WorkResourcesTab
                 rows={resourceRows}
@@ -411,11 +334,11 @@ export default function WorkFormPage() {
                   setResourceErrors({});
                 }}
               />
-            </Tabs.Content>
+            </TabsContent>
           ) : null}
 
           {!isNew ? (
-            <Tabs.Content value="financials">
+            <TabsContent value="financials">
               <WorkFinancialsTab
                 rows={billRows}
                 errors={billErrors}
@@ -425,42 +348,31 @@ export default function WorkFormPage() {
                   setBillErrors({});
                 }}
               />
-            </Tabs.Content>
+            </TabsContent>
           ) : null}
 
-          <Tabs.Content value="attachments">
+          <TabsContent value="attachments">
             <WorkAttachmentsSection attachments={attachments} />
-          </Tabs.Content>
-        </Tabs.Root>
-      </Box>
+          </TabsContent>
+        </Tabs>
+      </Card>
 
-      <Box
-        position={{ base: "static", md: "sticky" }}
-        bottom="0"
-        bg="white"
-        borderTop="1px solid"
-        borderColor="gray.200"
-        px={{ base: 3, md: 6 }}
-        py={3}
-        mt={3}
-        rounded={{ base: "md", md: "none" }}
-      >
-        <HStack justify="flex-end">
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (hasUnsavedChanges) setConfirmCancelOpen(true);
-              else navigate("/works");
-            }}
-            disabled={saving}
-          >
-            Cancel
-          </Button>
-          <Button colorPalette="blue" onClick={() => void handleSave()} loading={saving} disabled={loading}>
-            Save
-          </Button>
-        </HStack>
-      </Box>
+      <div className="bottom-0 mt-3 flex justify-end gap-2 rounded-lg border bg-card px-4 py-3 md:sticky">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            if (hasUnsavedChanges) setConfirmCancelOpen(true);
+            else navigate("/works");
+          }}
+          disabled={saving}
+        >
+          Cancel
+        </Button>
+        <Button type="button" onClick={() => void handleSave()} loading={saving} disabled={loading}>
+          Save
+        </Button>
+      </div>
 
       <ConfirmDialog
         open={confirmCancelOpen}
@@ -487,6 +399,6 @@ export default function WorkFormPage() {
           if (blocker.state === "blocked") blocker.proceed();
         }}
       />
-    </Flex>
+    </div>
   );
 }

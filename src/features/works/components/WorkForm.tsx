@@ -1,5 +1,6 @@
-import { Input, SimpleGrid, Stack } from "@chakra-ui/react";
+import { DateInput } from "../../../core/ui/DateInput";
 import { FormField } from "../../../core/ui/FormField";
+import { Input } from "../../../core/ui/primitives/input";
 import { formatIndianNumber } from "../../../core/utils/format";
 
 export interface WorkFormValues {
@@ -28,7 +29,7 @@ export function WorkForm({ values, errors, onChange }: WorkFormProps) {
       : null;
 
   return (
-    <Stack gap={5}>
+    <div className="flex flex-col gap-5">
       <FormField label="Work Name" required error={errors.workName}>
         <Input
           value={values.workName}
@@ -47,7 +48,7 @@ export function WorkForm({ values, errors, onChange }: WorkFormProps) {
         />
       </FormField>
 
-      <SimpleGrid columns={{ base: 1, sm: 2, md: 3 }} gap={4}>
+      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
         <FormField label="Cost" required error={errors.cost}>
           <Input
             type="text"
@@ -85,18 +86,14 @@ export function WorkForm({ values, errors, onChange }: WorkFormProps) {
           <Input
             value={finalAmount !== null ? formatIndianNumber(finalAmount, "") : ""}
             readOnly
-            bg="gray.50"
+            className="bg-muted"
           />
         </FormField>
-      </SimpleGrid>
+      </div>
 
-      <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
+      <div className="grid gap-4 md:grid-cols-2">
         <FormField label="Date of Work Order">
-          <Input
-            type="date"
-            value={values.workDate}
-            onChange={(event) => onChange({ workDate: event.target.value })}
-          />
+          <DateInput value={values.workDate} onChange={(workDate) => onChange({ workDate })} />
         </FormField>
 
         <FormField label="Validity (Months)">
@@ -109,7 +106,7 @@ export function WorkForm({ values, errors, onChange }: WorkFormProps) {
             }
           />
         </FormField>
-      </SimpleGrid>
-    </Stack>
+      </div>
+    </div>
   );
 }

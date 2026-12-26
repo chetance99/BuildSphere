@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Box,
-  Button,
-  Flex,
-  IconButton,
-  Input,
-  NativeSelect,
-  Spinner,
-  Text,
-} from "@chakra-ui/react";
-import {
   CheckCircle,
   CloudUpload,
   Download,
@@ -29,6 +19,15 @@ import { ErrorState } from "../../../core/ui/ErrorState";
 import { PageHeader } from "../../../core/ui/PageHeader";
 import { Pagination } from "../../../core/ui/Pagination";
 import { StatusBadge } from "../../../core/ui/StatusBadge";
+import { Button } from "../../../core/ui/primitives/button";
+import { Card } from "../../../core/ui/primitives/card";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "../../../core/ui/primitives/input-group";
+import { NativeSelect, NativeSelectOption } from "../../../core/ui/primitives/native-select";
+import { Spinner } from "../../../core/ui/primitives/spinner";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { downloadCsv } from "../../../core/utils/csv";
 import { sanitizeReportName } from "../../../core/utils/files";
@@ -283,9 +282,9 @@ export default function WorksListPage() {
       header: "Work Name",
       sortable: true,
       render: (item) => (
-        <Text fontWeight="600" color="gray.800" title={item.work_name}>
+        <span className="font-medium" title={item.work_name}>
           {truncate(item.work_name)}
-        </Text>
+        </span>
       ),
     },
     {
@@ -333,157 +332,117 @@ export default function WorksListPage() {
     {
       key: "actions",
       header: "Actions",
-      render: (item) => (
-        <Flex gap={0.5} whiteSpace="nowrap">
-          <IconButton
-            aria-label={`Preview ${item.work_name}`}
-            size="sm"
-            variant="ghost"
-            onClick={() => void handlePreview(item)}
-          >
-            <Eye size={16} />
-          </IconButton>
-          <IconButton
-            aria-label={`Edit ${item.work_name}`}
-            size="sm"
-            variant="ghost"
-            onClick={() => navigate(`/works/${item.id}`)}
-          >
-            <Pencil size={16} />
-          </IconButton>
-          <IconButton
-            aria-label={`Download ${item.work_name}`}
-            size="sm"
-            variant="ghost"
-            onClick={() => void handleDownloadRow(item)}
-          >
-            <Download size={16} />
-          </IconButton>
-          <IconButton
-            aria-label={`Delete ${item.work_name}`}
-            size="sm"
-            variant="ghost"
-            colorPalette="red"
-            onClick={() => setDeletingTarget(item)}
-          >
-            <Trash size={16} />
-          </IconButton>
-        </Flex>
-      ),
+      render: (item) => <div className="flex whitespace-nowrap">{renderActions(item)}</div>,
     },
   ];
 
-  const renderMobileCard = (item: WorkItem) => {
-    const status = getWorkStatus(item);
-    return (
-      <Box>
-        <Flex justify="space-between" align="flex-start" gap={2} mb={2}>
-          <Text
-            fontWeight="700"
-            fontSize="md"
-            color="gray.800"
-            wordBreak="break-word"
-            title={item.work_name}
-          >
-            {item.work_name}
-          </Text>
-          <WorkStatusPill status={status} />
-        </Flex>
-        <Flex align="center" gap={3} flexWrap="wrap" mb={3}>
-          <Text fontSize="xs" color="gray.500">
-            ID:{" "}
-            <Text as="span" fontWeight="600" color="blue.600">
-              {item.tender_id ?? "—"}
-            </Text>
-          </Text>
-          <Text fontSize="xs" color="gray.500">
-            Cost:{" "}
-            <Text as="span" fontWeight="600" color="purple.600">
-              {formatCurrency(item.cost)}
-            </Text>
-          </Text>
-          {item.final_amount !== null ? (
-            <Text fontSize="xs" color="gray.500">
-              Final:{" "}
-              <Text as="span" fontWeight="600" color="green.600">
-                {formatCurrency(item.final_amount)}
-              </Text>
-            </Text>
-          ) : null}
-        </Flex>
-        <Flex justify="flex-end" gap={1} borderTop="1px solid" borderColor="gray.100" pt={2}>
-          <IconButton
-            aria-label={`Preview ${item.work_name}`}
-            size="sm"
-            variant="ghost"
-            onClick={() => void handlePreview(item)}
-          >
-            <Eye size={16} />
-          </IconButton>
-          <IconButton
-            aria-label={`Edit ${item.work_name}`}
-            size="sm"
-            variant="ghost"
-            onClick={() => navigate(`/works/${item.id}`)}
-          >
-            <Pencil size={16} />
-          </IconButton>
-          <IconButton
-            aria-label={`Download ${item.work_name}`}
-            size="sm"
-            variant="ghost"
-            onClick={() => void handleDownloadRow(item)}
-          >
-            <Download size={16} />
-          </IconButton>
-          <IconButton
-            aria-label={`Delete ${item.work_name}`}
-            size="sm"
-            variant="ghost"
-            colorPalette="red"
-            onClick={() => setDeletingTarget(item)}
-          >
-            <Trash size={16} />
-          </IconButton>
-        </Flex>
-      </Box>
-    );
+  const renderActions = (item: WorkItem) => (
+    <>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={`Preview ${item.work_name}`}
+        title="Preview resources"
+        onClick={() => void handlePreview(item)}
+      >
+        <Eye aria-hidden="true" />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={`Edit ${item.work_name}`}
+        title="Edit"
+        onClick={() => navigate(`/works/${item.id}`)}
+      >
+        <Pencil aria-hidden="true" />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={`Download ${item.work_name}`}
+        title="Download report"
+        onClick={() => void handleDownloadRow(item)}
+      >
+        <Download aria-hidden="true" />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        className="text-destructive hover:text-destructive"
+        aria-label={`Delete ${item.work_name}`}
+        title="Delete"
+        onClick={() => setDeletingTarget(item)}
+      >
+        <Trash aria-hidden="true" />
+      </Button>
+    </>
+  );
+
+  const renderMobileCard = (item: WorkItem) => (
+    <div>
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <p className="font-semibold break-words" title={item.work_name}>
+          {item.work_name}
+        </p>
+        <WorkStatusPill status={getWorkStatus(item)} />
+      </div>
+      <dl className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        <div className="flex gap-1">
+          <dt className="text-muted-foreground">ID:</dt>
+          <dd className="font-medium">{item.tender_id ?? "—"}</dd>
+        </div>
+        <div className="flex gap-1">
+          <dt className="text-muted-foreground">Cost:</dt>
+          <dd className="font-medium tabular-nums">{formatCurrency(item.cost)}</dd>
+        </div>
+        {item.final_amount !== null ? (
+          <div className="flex gap-1">
+            <dt className="text-muted-foreground">Final:</dt>
+            <dd className="font-medium tabular-nums">{formatCurrency(item.final_amount)}</dd>
+          </div>
+        ) : null}
+      </dl>
+      <div className="flex justify-end gap-1 border-t pt-2">{renderActions(item)}</div>
+    </div>
+  );
+
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter("");
   };
 
   return (
-    <Box>
+    <div>
       <PageHeader
         title="Work List"
         description="Create work orders, track resources and bills, and export reports."
         actions={
           <>
             <Button
-              size="sm"
               variant="outline"
               onClick={() => void handleDownloadAll()}
               loading={downloading}
               disabled={works.length === 0}
             >
-              <Download size={16} />
+              <Download aria-hidden="true" />
               Download All
             </Button>
             <Button
-              size="sm"
               variant="outline"
               onClick={() => void handleSyncToDrive()}
               disabled={syncStatus === "syncing" || works.length === 0}
-              colorPalette={
+              className={
                 syncStatus === "success"
-                  ? "green"
+                  ? "text-success"
                   : syncStatus === "error"
-                  ? "red"
-                  : "blue"
+                  ? "text-destructive"
+                  : undefined
               }
             >
-              {syncStatus === "syncing" ? <Spinner size="xs" /> : null}
-              {syncStatus === "success" ? <CheckCircle size={15} /> : null}
-              {syncStatus === "error" ? <XCircle size={15} /> : null}
-              {syncStatus === "idle" ? <CloudUpload size={15} /> : null}
+              {syncStatus === "syncing" ? <Spinner /> : null}
+              {syncStatus === "success" ? <CheckCircle aria-hidden="true" /> : null}
+              {syncStatus === "error" ? <XCircle aria-hidden="true" /> : null}
+              {syncStatus === "idle" ? <CloudUpload aria-hidden="true" /> : null}
               {syncStatus === "syncing"
                 ? "Syncing..."
                 : syncStatus === "success"
@@ -492,83 +451,57 @@ export default function WorksListPage() {
                 ? "Failed"
                 : "Sync to Drive"}
             </Button>
-            <Button size="sm" colorPalette="blue" onClick={() => navigate("/works/new")}>
-              <Plus size={16} />
+            <Button onClick={() => navigate("/works/new")}>
+              <Plus aria-hidden="true" />
               Create
             </Button>
           </>
         }
       />
 
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }} mb={4}>
-        <Flex gap={3} wrap="wrap" align="center">
-          <Box flex={{ base: "1 1 100%", sm: "1 1 240px" }} maxW={{ base: "none", sm: "320px" }}>
-            <Flex
-              align="center"
-              gap={2}
-              border="1px solid"
-              borderColor="gray.300"
-              rounded="md"
-              px={3}
-              h="36px"
-              bg="white"
-            >
-              <Search size={15} color="#718096" />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name or tender ID"
-                aria-label="Search works"
-                border="none"
-                outline="none"
-                p={0}
-                h="auto"
-                bg="transparent"
-                _focus={{ boxShadow: "none" }}
-              />
-            </Flex>
-          </Box>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <InputGroup className="sm:max-w-xs">
+          <InputGroupAddon>
+            <Search aria-hidden="true" />
+          </InputGroupAddon>
+          <InputGroupInput
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by name or tender ID"
+            aria-label="Search works"
+          />
+        </InputGroup>
 
-          <Box minW="160px" flex={{ base: "1 1 100%", sm: "0 1 190px" }}>
-            <NativeSelect.Root size="sm">
-              <NativeSelect.Field
-                aria-label="Filter by status"
-                value={statusFilter ?? ""}
-                h="36px"
-                onChange={(event) => setStatusFilter(event.target.value)}
-              >
-                <option value="">All statuses</option>
-                {(Object.keys(WORK_STATUS_LABELS) as WorkStatus[]).map((status) => (
-                  <option key={status} value={status}>
-                    {WORK_STATUS_LABELS[status]}
-                  </option>
-                ))}
-              </NativeSelect.Field>
-            </NativeSelect.Root>
-          </Box>
+        <NativeSelect
+          className="sm:w-48"
+          aria-label="Filter by status"
+          value={statusFilter ?? ""}
+          onChange={(event) => setStatusFilter(event.target.value)}
+        >
+          <NativeSelectOption value="">All statuses</NativeSelectOption>
+          {(Object.keys(WORK_STATUS_LABELS) as WorkStatus[]).map((status) => (
+            <NativeSelectOption key={status} value={status}>
+              {WORK_STATUS_LABELS[status]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
 
-          {hasFilters ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() => {
-                setSearch("");
-                setStatusFilter("");
-              }}
-            >
-              Clear filters
-            </Button>
-          ) : null}
+        {hasFilters ? (
+          <Button size="sm" variant="ghost" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        ) : null}
 
-          <Text fontSize="sm" color="gray.500" ml={{ base: 0, sm: "auto" }}>
-            {filteredWorks.length} of {works.length}
-          </Text>
-        </Flex>
-      </Box>
+        <p className="text-sm text-muted-foreground sm:ml-auto">
+          {filteredWorks.length} of {works.length}
+        </p>
+      </div>
 
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }}>
+      <div>
         {error ? (
-          <ErrorState message={error} onRetry={() => void loadWorks()} />
+          <Card>
+            <ErrorState message={error} onRetry={() => void loadWorks()} />
+          </Card>
         ) : (
           <DataTable
             columns={columns}
@@ -587,41 +520,32 @@ export default function WorksListPage() {
             }
             emptyAction={
               works.length === 0 ? (
-                <Button size="sm" colorPalette="blue" onClick={() => navigate("/works/new")}>
-                  <Plus size={15} />
+                <Button size="sm" onClick={() => navigate("/works/new")}>
+                  <Plus aria-hidden="true" />
                   Create work
                 </Button>
               ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setSearch("");
-                    setStatusFilter("");
-                  }}
-                >
+                <Button size="sm" variant="outline" onClick={clearFilters}>
                   Clear filters
                 </Button>
               )
             }
             pagination={
-              <Box w="100%">
-                <Pagination
-                  page={pagination.page}
-                  pageCount={pagination.pageCount}
-                  pageSize={pagination.pageSize}
-                  totalItems={pagination.totalItems}
-                  startIndex={pagination.startIndex}
-                  endIndex={pagination.endIndex}
-                  itemLabel="works"
-                  onPageChange={pagination.setPage}
-                  onPageSizeChange={pagination.setPageSize}
-                />
-              </Box>
+              <Pagination
+                page={pagination.page}
+                pageCount={pagination.pageCount}
+                pageSize={pagination.pageSize}
+                totalItems={pagination.totalItems}
+                startIndex={pagination.startIndex}
+                endIndex={pagination.endIndex}
+                itemLabel="works"
+                onPageChange={pagination.setPage}
+                onPageSizeChange={pagination.setPageSize}
+              />
             }
           />
         )}
-      </Box>
+      </div>
 
       <WorkPreviewDialog
         open={previewOpen}
@@ -646,6 +570,6 @@ export default function WorksListPage() {
         tone="danger"
         onConfirm={handleConfirmDelete}
       />
-    </Box>
+    </div>
   );
 }

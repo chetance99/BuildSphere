@@ -1,8 +1,12 @@
-import { Box, Button, HStack, IconButton, Input, NativeSelect, Table, Text } from "@chakra-ui/react";
 import { Plus, Trash2 } from "lucide-react";
+import { DateInput } from "../../../core/ui/DateInput";
+import { Button } from "../../../core/ui/primitives/button";
+import { Input } from "../../../core/ui/primitives/input";
+import { NativeSelect, NativeSelectOption } from "../../../core/ui/primitives/native-select";
 import { toISODate } from "../../../core/utils/format";
 import type { WorkResourceMaster, WorkResourceRow } from "../types";
 import type { WorkResourceRowErrors } from "../validation";
+import { RowField } from "./RowField";
 
 interface WorkResourcesTabProps {
   rows: WorkResourceRow[];
@@ -56,144 +60,126 @@ export function WorkResourcesTab({
     onChange(rows.filter((_, rowIndex) => rowIndex !== index));
   };
 
+  const columns = "lg:grid-cols-[1.6fr_1fr_1fr_1fr_1.3fr_2.25rem]";
+
   return (
-    <Box>
-      <HStack justify="flex-end" mb={3}>
-        <Button size="sm" onClick={addRow}>
-          <Plus size={15} />
+    <div className="flex flex-col gap-3">
+      <div className="flex justify-end">
+        <Button type="button" size="sm" onClick={addRow}>
+          <Plus aria-hidden="true" />
           Add Resource
         </Button>
-      </HStack>
+      </div>
 
-      <Box overflowX="auto" w="100%" border="1px solid" borderColor="gray.200" rounded="md">
-        <Table.Root size="sm" bg="white">
-          <Table.Header>
-            <Table.Row>
-              <Table.ColumnHeader whiteSpace="nowrap">Resource</Table.ColumnHeader>
-              <Table.ColumnHeader whiteSpace="nowrap">Type</Table.ColumnHeader>
-              <Table.ColumnHeader whiteSpace="nowrap">Quantity</Table.ColumnHeader>
-              <Table.ColumnHeader whiteSpace="nowrap">Unit</Table.ColumnHeader>
-              <Table.ColumnHeader whiteSpace="nowrap">Resource Added Date</Table.ColumnHeader>
-              <Table.ColumnHeader />
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {rows.length === 0 ? (
-              <Table.Row>
-                <Table.Cell colSpan={6} textAlign="center" color="gray.500" py={6}>
-                  No resources added yet
-                </Table.Cell>
-              </Table.Row>
-            ) : (
-              rows.map((row, index) => {
-                const resource = resourcesMaster.find((item) => item.name === row.name);
-                const types = splitOptions(resource?.types);
-                const units = splitOptions(resource?.units);
-                const rowErrors = errors[index] ?? {};
-                return (
-                  <Table.Row key={index}>
-                    <Table.Cell minW="160px">
-                      <NativeSelect.Root size="sm" borderColor={rowErrors.name ? "red.400" : undefined}>
-                        <NativeSelect.Field
-                          value={row.name}
-                          aria-invalid={Boolean(rowErrors.name) || undefined}
-                          onChange={(event) => updateRow(index, { name: event.target.value })}
-                        >
-                          <option value="" disabled hidden>
-                            Select
-                          </option>
-                          {resourcesMaster.map((item) => (
-                            <option key={item.id} value={item.name}>
-                              {item.name}
-                            </option>
-                          ))}
-                        </NativeSelect.Field>
-                      </NativeSelect.Root>
-                      {rowErrors.name ? (
-                        <Text fontSize="xs" color="red.600" mt={1}>
-                          {rowErrors.name}
-                        </Text>
-                      ) : null}
-                    </Table.Cell>
-                    <Table.Cell minW="120px">
-                      <NativeSelect.Root size="sm" disabled={!resource}>
-                        <NativeSelect.Field
-                          value={row.type}
-                          onChange={(event) => updateRow(index, { type: event.target.value })}
-                        >
-                          <option value="" disabled hidden>
-                            Select
-                          </option>
-                          {types.map((type) => (
-                            <option key={type} value={type}>
-                              {type}
-                            </option>
-                          ))}
-                        </NativeSelect.Field>
-                      </NativeSelect.Root>
-                    </Table.Cell>
-                    <Table.Cell minW="100px">
-                      <Input
-                        size="sm"
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={row.quantity}
-                        aria-invalid={Boolean(rowErrors.quantity) || undefined}
-                        borderColor={rowErrors.quantity ? "red.400" : undefined}
-                        onChange={(event) => updateRow(index, { quantity: event.target.value })}
-                      />
-                      {rowErrors.quantity ? (
-                        <Text fontSize="xs" color="red.600" mt={1}>
-                          {rowErrors.quantity}
-                        </Text>
-                      ) : null}
-                    </Table.Cell>
-                    <Table.Cell minW="120px">
-                      <NativeSelect.Root size="sm" disabled={!resource}>
-                        <NativeSelect.Field
-                          value={row.unit}
-                          onChange={(event) => updateRow(index, { unit: event.target.value })}
-                        >
-                          <option value="" disabled hidden>
-                            Select
-                          </option>
-                          {units.map((unit) => (
-                            <option key={unit} value={unit}>
-                              {unit}
-                            </option>
-                          ))}
-                        </NativeSelect.Field>
-                      </NativeSelect.Root>
-                    </Table.Cell>
-                    <Table.Cell minW="150px">
-                      <Input
-                        size="sm"
-                        type="date"
-                        value={row.resource_added_date}
-                        onChange={(event) =>
-                          updateRow(index, { resource_added_date: event.target.value })
-                        }
-                      />
-                    </Table.Cell>
-                    <Table.Cell>
-                      <IconButton
-                        aria-label="Remove resource row"
-                        size="sm"
-                        variant="ghost"
-                        colorPalette="red"
-                        onClick={() => removeRow(index)}
-                      >
-                        <Trash2 size={16} />
-                      </IconButton>
-                    </Table.Cell>
-                  </Table.Row>
-                );
-              })
-            )}
-          </Table.Body>
-        </Table.Root>
-      </Box>
-    </Box>
+      {rows.length === 0 ? (
+        <p className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
+          No resources added yet
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className={`hidden gap-2 text-xs text-muted-foreground lg:grid ${columns}`}>
+            <span>Resource</span>
+            <span>Type</span>
+            <span>Quantity</span>
+            <span>Unit</span>
+            <span>Resource Added Date</span>
+          </div>
+          {rows.map((row, index) => {
+            const resource = resourcesMaster.find((item) => item.name === row.name);
+            const types = splitOptions(resource?.types);
+            const units = splitOptions(resource?.units);
+            const rowErrors = errors[index] ?? {};
+            return (
+              <div
+                key={index}
+                className={`grid grid-cols-2 items-start gap-3 rounded-lg border p-3 lg:gap-2 lg:border-0 lg:p-0 ${columns}`}
+              >
+                <RowField label="Resource" error={rowErrors.name} className="col-span-2 lg:col-span-1">
+                  <NativeSelect
+                    aria-label="Resource"
+                    value={row.name}
+                    aria-invalid={Boolean(rowErrors.name) || undefined}
+                    onChange={(event) => updateRow(index, { name: event.target.value })}
+                  >
+                    <NativeSelectOption value="" disabled hidden>
+                      Select
+                    </NativeSelectOption>
+                    {resourcesMaster.map((item) => (
+                      <NativeSelectOption key={item.id} value={item.name}>
+                        {item.name}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </RowField>
+                <RowField label="Type">
+                  <NativeSelect
+                    aria-label="Type"
+                    disabled={!resource}
+                    value={row.type}
+                    onChange={(event) => updateRow(index, { type: event.target.value })}
+                  >
+                    <NativeSelectOption value="" disabled hidden>
+                      Select
+                    </NativeSelectOption>
+                    {types.map((type) => (
+                      <NativeSelectOption key={type} value={type}>
+                        {type}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </RowField>
+                <RowField label="Quantity" error={rowErrors.quantity}>
+                  <Input
+                    aria-label="Quantity"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={row.quantity}
+                    aria-invalid={Boolean(rowErrors.quantity) || undefined}
+                    onChange={(event) => updateRow(index, { quantity: event.target.value })}
+                  />
+                </RowField>
+                <RowField label="Unit">
+                  <NativeSelect
+                    aria-label="Unit"
+                    disabled={!resource}
+                    value={row.unit}
+                    onChange={(event) => updateRow(index, { unit: event.target.value })}
+                  >
+                    <NativeSelectOption value="" disabled hidden>
+                      Select
+                    </NativeSelectOption>
+                    {units.map((unit) => (
+                      <NativeSelectOption key={unit} value={unit}>
+                        {unit}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </RowField>
+                <RowField label="Resource Added Date">
+                  <DateInput
+                    aria-label="Resource Added Date"
+                    value={row.resource_added_date}
+                    onChange={(value) => updateRow(index, { resource_added_date: value })}
+                  />
+                </RowField>
+                <div className="col-span-2 flex justify-end lg:col-span-1">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="text-destructive"
+                    aria-label="Remove resource row"
+                    onClick={() => removeRow(index)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

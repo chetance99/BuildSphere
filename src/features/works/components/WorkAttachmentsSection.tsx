@@ -1,5 +1,4 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { Box, Button, Flex, Spinner, Text } from "@chakra-ui/react";
 import {
   ExternalLink,
   File,
@@ -13,6 +12,10 @@ import {
 import { ConfirmDialog } from "../../../core/ui/ConfirmDialog";
 import { EmptyState } from "../../../core/ui/EmptyState";
 import { ErrorState } from "../../../core/ui/ErrorState";
+import { cn } from "../../../core/lib/utils";
+import { Button } from "../../../core/ui/primitives/button";
+import { Progress } from "../../../core/ui/primitives/progress";
+import { Spinner } from "../../../core/ui/primitives/spinner";
 import { getErrorMessage } from "../../../core/errors/toAppError";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import {
@@ -29,17 +32,29 @@ interface WorkAttachmentsSectionProps {
   attachments: WorkAttachmentsController;
 }
 
-function FileTypeIcon({ mimeType, size = 20 }: { mimeType: string; size?: number }) {
+function FileTypeIcon({ mimeType }: { mimeType: string }) {
   const lower = mimeType.toLowerCase();
-  if (lower.startsWith("image/")) return <ImageIcon size={size} color="#6d3aa7" />;
-  if (lower === "application/pdf") return <FileText size={size} color="#dc2626" />;
+  if (lower.startsWith("image/")) return <ImageIcon className="size-5 text-violet-700" />;
+  if (lower === "application/pdf") return <FileText className="size-5 text-red-600" />;
   if (lower.includes("sheet") || lower.includes("excel")) {
-    return <FileSpreadsheet size={size} color="#16a34a" />;
+    return <FileSpreadsheet className="size-5 text-green-600" />;
   }
   if (lower.includes("word") || lower === "application/msword") {
-    return <FileText size={size} color="#2563eb" />;
+    return <FileText className="size-5 text-blue-600" />;
   }
-  return <File size={size} color="#718096" />;
+  return <File className="size-5 text-muted-foreground" />;
+}
+
+function Thumbnail({ url, name, mimeType }: { url?: string; name: string; mimeType: string }) {
+  return (
+    <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
+      {url ? (
+        <img src={url} alt={name} className="size-full object-cover" />
+      ) : (
+        <FileTypeIcon mimeType={mimeType} />
+      )}
+    </div>
+  );
 }
 
 export function WorkAttachmentsSection({ attachments }: WorkAttachmentsSectionProps) {
@@ -96,20 +111,20 @@ export function WorkAttachmentsSection({ attachments }: WorkAttachmentsSectionPr
   };
 
   return (
-    <Box>
+    <div>
       <input
         ref={inputRef}
         type="file"
         multiple
         accept={ALLOWED_FILE_ACCEPT}
-        style={{ display: "none" }}
+        className="hidden"
         onChange={(event) => {
           if (event.target.files) attachments.addFiles(event.target.files);
           event.target.value = "";
         }}
       />
 
-      <Box
+      <div
         role="button"
         tabIndex={0}
         aria-label="Upload attachments"
@@ -121,136 +136,97 @@ export function WorkAttachmentsSection({ attachments }: WorkAttachmentsSectionPr
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        border="2px dashed"
-        borderColor={dragging ? "#6d3aa7" : "gray.300"}
-        bg={dragging ? "#f5f0ff" : "gray.50"}
-        rounded="md"
-        p={6}
-        textAlign="center"
-        cursor="pointer"
-        transition="all 0.15s ease"
+        className={cn(
+          "flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed bg-muted/40 p-6 text-center transition-colors",
+          dragging && "border-primary bg-accent"
+        )}
       >
-        <Flex direction="column" align="center" gap={2}>
-          <UploadCloud size={28} color="#6d3aa7" />
-          <Text fontSize="sm" fontWeight="600" color="gray.700">
-            Drag and drop files here
-          </Text>
-          <Text fontSize="xs" color="gray.500">
-            PDF, JPG, PNG, WebP, DOC, DOCX, XLS, XLSX · up to {MAX_FILE_MB} MB each · max{" "}
-            {MAX_FILES_PER_WORK} files per work
-          </Text>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={(event) => {
-              event.stopPropagation();
-              openFilePicker();
-            }}
-          >
-            Browse files
-          </Button>
-        </Flex>
-      </Box>
+        <UploadCloud className="size-7 text-primary" aria-hidden="true" />
+        <p className="text-sm font-medium">Drag and drop files here</p>
+        <p className="text-xs text-muted-foreground">
+          PDF, JPG, PNG, WebP, DOC, DOCX, XLS, XLSX · up to {MAX_FILE_MB} MB each · max{" "}
+          {MAX_FILES_PER_WORK} files per work
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={(event) => {
+            event.stopPropagation();
+            openFilePicker();
+          }}
+        >
+          Browse files
+        </Button>
+      </div>
 
-      <Box mt={4}>
+      <div className="mt-4">
         {attachments.queue.length > 0 ? (
-          <Box display="flex" flexDirection="column" gap={2} mb={3}>
+          <ul className="mb-3 flex flex-col gap-2">
             {attachments.queue.map((item) => (
-              <Box
+              <li
                 key={item.id}
-                border="1px solid"
-                borderColor={item.status === "invalid" || item.status === "error" ? "#fecaca" : "gray.200"}
-                bg={item.status === "invalid" || item.status === "error" ? "#fff5f5" : "white"}
-                rounded="md"
-                p={3}
+                className={cn(
+                  "flex flex-wrap items-center gap-3 rounded-lg border p-3",
+                  (item.status === "invalid" || item.status === "error") &&
+                    "border-red-200 bg-red-50"
+                )}
               >
-                <Flex align="center" gap={3} wrap="wrap">
-                  <Flex
-                    w="42px"
-                    h="42px"
-                    flexShrink={0}
-                    align="center"
-                    justify="center"
-                    bg="gray.100"
-                    rounded="md"
-                    overflow="hidden"
-                  >
-                    {item.previewUrl ? (
-                      <img
-                        src={item.previewUrl}
-                        alt={item.file.name}
-                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                      />
-                    ) : (
-                      <FileTypeIcon mimeType={item.file.type} />
-                    )}
-                  </Flex>
-                  <Box flex="1" minW="140px">
-                    <Text fontSize="sm" fontWeight="600" color="gray.800" wordBreak="break-all">
-                      {item.file.name}
-                    </Text>
-                    <Text fontSize="xs" color="gray.500">
-                      {formatBytes(item.file.size)}
-                      {item.status === "queued"
-                        ? " · Waits until the work is saved"
-                        : item.status === "uploading"
-                        ? ` · Uploading ${item.progress}%`
-                        : item.status === "error"
-                        ? " · Upload failed"
-                        : item.status === "invalid"
-                        ? " · Not accepted"
-                        : ""}
-                    </Text>
-                    {item.status === "uploading" ? (
-                      <Box h="6px" bg="gray.200" rounded="full" mt={2} overflow="hidden">
-                        <Box
-                          h="100%"
-                          w={`${item.progress}%`}
-                          bg="linear-gradient(90deg, #0f4866 0%, #6d3aa7 100%)"
-                          transition="width 0.15s ease"
-                        />
-                      </Box>
-                    ) : null}
-                    {item.error ? (
-                      <Text fontSize="xs" color="red.600" mt={1}>
-                        {item.error}
-                      </Text>
-                    ) : null}
-                  </Box>
-                  <Flex gap={1} align="center">
-                    {item.status === "error" && workId ? (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() => void attachments.retryItem(workId, item.id)}
-                      >
-                        <RotateCcw size={13} />
-                        Retry
-                      </Button>
-                    ) : null}
-                    {item.status !== "uploading" && item.status !== "success" ? (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        colorPalette="red"
-                        onClick={() => attachments.removeQueued(item.id)}
-                      >
-                        <Trash2 size={14} />
-                        Remove
-                      </Button>
-                    ) : null}
-                  </Flex>
-                </Flex>
-              </Box>
+                <Thumbnail url={item.previewUrl} name={item.file.name} mimeType={item.file.type} />
+                <div className="min-w-36 flex-1">
+                  <p className="text-sm font-medium break-all">{item.file.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatBytes(item.file.size)}
+                    {item.status === "queued"
+                      ? " · Waits until the work is saved"
+                      : item.status === "uploading"
+                      ? ` · Uploading ${item.progress}%`
+                      : item.status === "error"
+                      ? " · Upload failed"
+                      : item.status === "invalid"
+                      ? " · Not accepted"
+                      : ""}
+                  </p>
+                  {item.status === "uploading" ? (
+                    <Progress value={item.progress} className="mt-2" />
+                  ) : null}
+                  {item.error ? <p className="mt-1 text-xs text-destructive">{item.error}</p> : null}
+                </div>
+                <div className="flex items-center gap-1">
+                  {item.status === "error" && workId ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void attachments.retryItem(workId, item.id)}
+                    >
+                      <RotateCcw aria-hidden="true" />
+                      Retry
+                    </Button>
+                  ) : null}
+                  {item.status !== "uploading" && item.status !== "success" ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={() => attachments.removeQueued(item.id)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      Remove
+                    </Button>
+                  ) : null}
+                </div>
+              </li>
             ))}
-          </Box>
+          </ul>
         ) : null}
 
         {attachments.existingLoading ? (
-          <Flex align="center" gap={2} py={3} color="gray.500" fontSize="sm">
-            <Spinner size="sm" />
+          <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+            <Spinner />
             Loading attachments...
-          </Flex>
+          </div>
         ) : attachments.existingError ? (
           <ErrorState
             compact
@@ -264,75 +240,54 @@ export function WorkAttachmentsSection({ attachments }: WorkAttachmentsSectionPr
             description="Add plans, bills, approvals or site photos to keep everything with this work."
           />
         ) : (
-          <Box display="flex" flexDirection="column" gap={2}>
+          <ul className="flex flex-col gap-2">
             {attachments.existing.map((attachment) => {
               const previewUrl = isImageMimeType(attachment.mime_type)
                 ? attachments.signedUrls[attachment.storage_path]
                 : undefined;
               return (
-                <Box
+                <li
                   key={attachment.id}
-                  border="1px solid"
-                  borderColor="gray.200"
-                  rounded="md"
-                  p={3}
-                  bg="white"
+                  className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
                 >
-                  <Flex align="center" gap={3} wrap="wrap">
-                    <Flex
-                      w="42px"
-                      h="42px"
-                      flexShrink={0}
-                      align="center"
-                      justify="center"
-                      bg="gray.100"
-                      rounded="md"
-                      overflow="hidden"
+                  <Thumbnail
+                    url={previewUrl}
+                    name={attachment.file_name}
+                    mimeType={attachment.mime_type}
+                  />
+                  <div className="min-w-36 flex-1">
+                    <p className="text-sm font-medium break-all">{attachment.file_name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatBytes(attachment.size_bytes)} · Uploaded
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleOpenExisting(attachment)}
                     >
-                      {previewUrl ? (
-                        <img
-                          src={previewUrl}
-                          alt={attachment.file_name}
-                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                        />
-                      ) : (
-                        <FileTypeIcon mimeType={attachment.mime_type} />
-                      )}
-                    </Flex>
-                    <Box flex="1" minW="140px">
-                      <Text fontSize="sm" fontWeight="600" color="gray.800" wordBreak="break-all">
-                        {attachment.file_name}
-                      </Text>
-                      <Text fontSize="xs" color="gray.500">
-                        {formatBytes(attachment.size_bytes)} · Uploaded
-                      </Text>
-                    </Box>
-                    <Flex gap={1} align="center">
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() => void handleOpenExisting(attachment)}
-                      >
-                        <ExternalLink size={13} />
-                        Open
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        colorPalette="red"
-                        onClick={() => setPendingRemove(attachment)}
-                      >
-                        <Trash2 size={14} />
-                        Remove
-                      </Button>
-                    </Flex>
-                  </Flex>
-                </Box>
+                      <ExternalLink aria-hidden="true" />
+                      Open
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={() => setPendingRemove(attachment)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                      Remove
+                    </Button>
+                  </div>
+                </li>
               );
             })}
-          </Box>
+          </ul>
         )}
-      </Box>
+      </div>
 
       <ConfirmDialog
         open={pendingRemove !== null}
@@ -349,6 +304,6 @@ export function WorkAttachmentsSection({ attachments }: WorkAttachmentsSectionPr
         tone="danger"
         onConfirm={handleConfirmRemove}
       />
-    </Box>
+    </div>
   );
 }

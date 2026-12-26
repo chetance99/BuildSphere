@@ -1,8 +1,16 @@
-import { Box, Spinner, Table, Text } from "@chakra-ui/react";
 import { usePagination } from "../../../core/hooks/pagination";
 import { EmptyState } from "../../../core/ui/EmptyState";
 import { Modal } from "../../../core/ui/Modal";
 import { Pagination } from "../../../core/ui/Pagination";
+import { Spinner } from "../../../core/ui/primitives/spinner";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../../core/ui/primitives/table";
 import { formatIndianNumber } from "../../../core/utils/format";
 import type { AggregatedResource } from "../types";
 
@@ -30,44 +38,42 @@ export function WorkPreviewDialog({
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} title="Resources Preview" size="xl">
-      <Text fontWeight="600" mb={3} color="gray.800">
-        {title}
-      </Text>
+      <p className="mb-3 font-medium">{title}</p>
       {loading ? (
-        <Box py={6} display="flex" justifyContent="center">
-          <Spinner />
-        </Box>
+        <div className="flex justify-center py-6">
+          <Spinner className="size-6" />
+        </div>
       ) : data.length === 0 ? (
         <EmptyState compact title="No resources found" />
       ) : (
-        <Box>
-          <Box overflowX="auto" border="1px solid" borderColor="gray.200" rounded="md">
-            <Table.Root size="sm" bg="white" minW="460px">
-              <Table.Header>
-                <Table.Row>
-                  <Table.ColumnHeader>Resource</Table.ColumnHeader>
-                  <Table.ColumnHeader>Type</Table.ColumnHeader>
-                  <Table.ColumnHeader textAlign="end">Total Quantity</Table.ColumnHeader>
-                  <Table.ColumnHeader>Unit</Table.ColumnHeader>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
+        <div>
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead>Resource</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead className="text-right">Total Quantity</TableHead>
+                  <TableHead>Unit</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {pagedData.map((resource, index) => (
-                  <Table.Row
+                  <TableRow
                     key={`${resource.resource_name}-${resource.resource_type}-${resource.resource_unit}-${index}`}
                   >
-                    <Table.Cell>{resource.resource_name}</Table.Cell>
-                    <Table.Cell>{resource.resource_type}</Table.Cell>
-                    <Table.Cell textAlign="end">
+                    <TableCell className="whitespace-normal">{resource.resource_name}</TableCell>
+                    <TableCell>{resource.resource_type}</TableCell>
+                    <TableCell className="text-right tabular-nums">
                       {formatIndianNumber(resource.quantity, "0")}
-                    </Table.Cell>
-                    <Table.Cell>{resource.resource_unit}</Table.Cell>
-                  </Table.Row>
+                    </TableCell>
+                    <TableCell>{resource.resource_unit}</TableCell>
+                  </TableRow>
                 ))}
-              </Table.Body>
-            </Table.Root>
-          </Box>
-          <Box mt={3}>
+              </TableBody>
+            </Table>
+          </div>
+          <div className="mt-3">
             <Pagination
               page={pagination.page}
               pageCount={pagination.pageCount}
@@ -79,8 +85,8 @@ export function WorkPreviewDialog({
               onPageChange={pagination.setPage}
               onPageSizeChange={pagination.setPageSize}
             />
-          </Box>
-        </Box>
+          </div>
+        </div>
       )}
     </Modal>
   );
