@@ -116,7 +116,7 @@ export function Modal({
               event.preventDefault();
               requestClose();
             }}
-            className="data-[vaul-drawer-direction=bottom]:max-h-[92dvh]"
+            className="outline-none data-[vaul-drawer-direction=bottom]:max-h-[92dvh]"
           >
             {renderBody(DrawerTitle)}
           </DrawerContent>
@@ -126,7 +126,7 @@ export function Modal({
           <SheetContent
             {...contentProps}
             showCloseButton={false}
-            className={cn("gap-0 data-[side=right]:w-full", WIDTHS[size])}
+            className={cn("gap-0 outline-none data-[side=right]:w-full", WIDTHS[size])}
           >
             {renderBody(SheetTitle)}
           </SheetContent>

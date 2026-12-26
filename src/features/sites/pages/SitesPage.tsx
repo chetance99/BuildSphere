@@ -1,12 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
-import { Box, Button, Flex, IconButton, Input, NativeSelect, Text } from "@chakra-ui/react";
-import { Pencil, Plus, Search } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useUrlPagination } from "../../../core/hooks/pagination";
 import { DataTable, type DataTableColumn } from "../../../core/ui/DataTable";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { PageHeader } from "../../../core/ui/PageHeader";
 import { Pagination } from "../../../core/ui/Pagination";
+import { SearchInput } from "../../../core/ui/SearchInput";
 import { StatusBadge } from "../../../core/ui/StatusBadge";
+import { Button } from "../../../core/ui/primitives/button";
+import { Card } from "../../../core/ui/primitives/card";
+import { NativeSelect, NativeSelectOption } from "../../../core/ui/primitives/native-select";
 import { SiteFormModal } from "../components/SiteFormModal";
 import { useSitesList } from "../hooks";
 import type { Site } from "../types";
@@ -82,7 +85,7 @@ export default function SitesPage() {
       key: "name",
       header: "Site Name",
       sortable: true,
-      render: (site) => <strong>{site.name}</strong>,
+      render: (site) => <span className="font-medium">{site.name}</span>,
     },
     {
       key: "location",
@@ -103,187 +106,135 @@ export default function SitesPage() {
     {
       key: "actions",
       header: "Actions",
-      render: (site) => (
-        <IconButton
-          aria-label={`Edit ${site.name}`}
-          size="sm"
-          variant="ghost"
-          onClick={() => openEdit(site)}
-        >
-          <Pencil size={16} />
-        </IconButton>
-      ),
+      render: (site) => renderEdit(site),
     },
   ];
 
+  const renderEdit = (site: Site) => (
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      aria-label={`Edit ${site.name}`}
+      title="Edit"
+      onClick={() => openEdit(site)}
+    >
+      <Pencil aria-hidden="true" />
+    </Button>
+  );
+
   const renderMobileCard = (site: Site) => (
-    <Box>
-      <Flex justify="space-between" align="flex-start" gap={2} mb={2}>
-        <Text fontWeight="700" fontSize="md" color="gray.800" wordBreak="break-word">
-          {site.name}
-        </Text>
+    <div>
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <p className="font-semibold break-words">{site.name}</p>
         <SiteStatusBadge active={site.is_active} />
-      </Flex>
-      <Flex justify="space-between" align="center" gap={2} mb={2}>
-        <Text fontSize="xs" color="gray.500">
-          {site.location || "No location"}
-        </Text>
-        <Text fontSize="xs" color="gray.600" fontWeight="600">
+      </div>
+      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">{site.location || "No location"}</span>
+        <span className="font-medium">
           {site.labourer_count} labourer{site.labourer_count === 1 ? "" : "s"}
-        </Text>
-      </Flex>
-      <Flex justify="flex-end" borderTop="1px solid" borderColor="gray.100" pt={2}>
-        <IconButton
-          aria-label={`Edit ${site.name}`}
-          size="sm"
-          variant="ghost"
-          onClick={() => openEdit(site)}
-        >
-          <Pencil size={16} />
-        </IconButton>
-      </Flex>
-    </Box>
+        </span>
+      </div>
+      <div className="flex justify-end border-t pt-2">{renderEdit(site)}</div>
+    </div>
   );
 
   const hasFilters = Boolean(search.trim() || statusFilter !== "all");
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter("all");
+  };
 
   return (
-    <Box>
+    <div>
       <PageHeader
         title="Sites"
         description="Manage construction sites and their active status."
         actions={
-          <Button size="sm" colorPalette="blue" onClick={openCreate}>
-            <Plus size={16} />
+          <Button onClick={openCreate}>
+            <Plus aria-hidden="true" />
             Add Site
           </Button>
         }
       />
 
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }} mb={4}>
-        <Flex gap={3} wrap="wrap" align="center">
-          <Box flex={{ base: "1 1 100%", sm: "1 1 240px" }} maxW={{ base: "none", sm: "320px" }}>
-            <Flex
-              align="center"
-              gap={2}
-              border="1px solid"
-              borderColor="gray.300"
-              rounded="md"
-              px={3}
-              h="36px"
-              bg="white"
-            >
-              <Search size={15} color="#718096" />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name or location"
-                aria-label="Search sites"
-                border="none"
-                outline="none"
-                p={0}
-                h="auto"
-                bg="transparent"
-                _focus={{ boxShadow: "none" }}
-              />
-            </Flex>
-          </Box>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by name or location"
+          aria-label="Search sites"
+        />
+        <NativeSelect
+          className="sm:w-44"
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
+        >
+          <NativeSelectOption value="all">All statuses</NativeSelectOption>
+          <NativeSelectOption value="active">Active</NativeSelectOption>
+          <NativeSelectOption value="inactive">Inactive</NativeSelectOption>
+        </NativeSelect>
+        {hasFilters ? (
+          <Button size="sm" variant="ghost" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        ) : null}
+        <p className="text-sm text-muted-foreground sm:ml-auto">
+          {filteredSites.length} of {sites.length}
+        </p>
+      </div>
 
-          <Box minW="150px" flex={{ base: "1 1 100%", sm: "0 1 180px" }}>
-            <NativeSelect.Root size="sm">
-              <NativeSelect.Field
-                aria-label="Filter by status"
-                value={statusFilter}
-                h="36px"
-                onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-              >
-                <option value="all">All statuses</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </NativeSelect.Field>
-            </NativeSelect.Root>
-          </Box>
-
-          {hasFilters ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() => {
-                setSearch("");
-                setStatusFilter("all");
-              }}
-            >
-              Clear filters
-            </Button>
-          ) : null}
-
-          <Text fontSize="sm" color="gray.500" ml={{ base: 0, sm: "auto" }}>
-            {filteredSites.length} of {sites.length}
-          </Text>
-        </Flex>
-      </Box>
-
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }}>
-        {error ? (
+      {error ? (
+        <Card>
           <ErrorState message={error} onRetry={() => void reload()} />
-        ) : (
-          <DataTable
-            columns={columns}
-            rows={pagedSites}
-            getRowKey={(site) => site.id}
-            loading={loading}
-            loadingLabel="Loading sites..."
-            tableMinWidth="560px"
-            sort={{
-              key: "name",
-              direction: sortDirection,
-              onSort: () =>
-                setSortDirection((current) => (current === "asc" ? "desc" : "asc")),
-            }}
-            renderMobileCard={renderMobileCard}
-            emptyTitle={sites.length === 0 ? "No sites yet" : "No matching sites"}
-            emptyDescription={
-              sites.length === 0
-                ? "Add a site to assign labourers and track per-site stock."
-                : "Try changing your search or status filter."
-            }
-            emptyAction={
-              sites.length === 0 ? (
-                <Button size="sm" colorPalette="blue" onClick={openCreate}>
-                  <Plus size={15} />
-                  Add site
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setSearch("");
-                    setStatusFilter("all");
-                  }}
-                >
-                  Clear filters
-                </Button>
-              )
-            }
-            pagination={
-              <Box w="100%">
-                <Pagination
-                  page={pagination.page}
-                  pageCount={pagination.pageCount}
-                  pageSize={pagination.pageSize}
-                  totalItems={pagination.totalItems}
-                  startIndex={pagination.startIndex}
-                  endIndex={pagination.endIndex}
-                  itemLabel="sites"
-                  onPageChange={pagination.setPage}
-                  onPageSizeChange={pagination.setPageSize}
-                />
-              </Box>
-            }
-          />
-        )}
-      </Box>
+        </Card>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={pagedSites}
+          getRowKey={(site) => site.id}
+          loading={loading}
+          loadingLabel="Loading sites..."
+          tableMinWidth="560px"
+          sort={{
+            key: "name",
+            direction: sortDirection,
+            onSort: () => setSortDirection((current) => (current === "asc" ? "desc" : "asc")),
+          }}
+          renderMobileCard={renderMobileCard}
+          emptyTitle={sites.length === 0 ? "No sites yet" : "No matching sites"}
+          emptyDescription={
+            sites.length === 0
+              ? "Add a site to assign labourers and track per-site stock."
+              : "Try changing your search or status filter."
+          }
+          emptyAction={
+            sites.length === 0 ? (
+              <Button size="sm" onClick={openCreate}>
+                <Plus aria-hidden="true" />
+                Add site
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            )
+          }
+          pagination={
+            <Pagination
+              page={pagination.page}
+              pageCount={pagination.pageCount}
+              pageSize={pagination.pageSize}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              itemLabel="sites"
+              onPageChange={pagination.setPage}
+              onPageSizeChange={pagination.setPageSize}
+            />
+          }
+        />
+      )}
 
       {formOpen ? (
         <SiteFormModal
@@ -293,6 +244,6 @@ export default function SitesPage() {
           onSaved={handleSaved}
         />
       ) : null}
-    </Box>
+    </div>
   );
 }

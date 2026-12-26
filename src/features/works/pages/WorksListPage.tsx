@@ -7,7 +7,6 @@ import {
   Eye,
   Pencil,
   Plus,
-  Search,
   Trash,
   XCircle,
 } from "lucide-react";
@@ -17,15 +16,11 @@ import { ConfirmDialog } from "../../../core/ui/ConfirmDialog";
 import { DataTable, type DataTableColumn } from "../../../core/ui/DataTable";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { PageHeader } from "../../../core/ui/PageHeader";
+import { SearchInput } from "../../../core/ui/SearchInput";
 import { Pagination } from "../../../core/ui/Pagination";
 import { StatusBadge } from "../../../core/ui/StatusBadge";
 import { Button } from "../../../core/ui/primitives/button";
 import { Card } from "../../../core/ui/primitives/card";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "../../../core/ui/primitives/input-group";
 import { NativeSelect, NativeSelectOption } from "../../../core/ui/primitives/native-select";
 import { Spinner } from "../../../core/ui/primitives/spinner";
 import { useToast } from "../../../core/ui/toaster/useToast";
@@ -460,17 +455,12 @@ export default function WorksListPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <InputGroup className="sm:max-w-xs">
-          <InputGroupAddon>
-            <Search aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name or tender ID"
-            aria-label="Search works"
-          />
-        </InputGroup>
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by name or tender ID"
+          aria-label="Search works"
+        />
 
         <NativeSelect
           className="sm:w-48"

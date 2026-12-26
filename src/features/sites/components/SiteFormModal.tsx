@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Box, Button, Flex, Input, Stack, Text } from "@chakra-ui/react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
 import { Checkbox } from "../../../core/ui/Checkbox";
 import { FormField } from "../../../core/ui/FormField";
 import { Modal } from "../../../core/ui/Modal";
+import { Notice } from "../../../core/ui/Notice";
+import { Button } from "../../../core/ui/primitives/button";
+import { Input } from "../../../core/ui/primitives/input";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { saveSite } from "../api";
 import type { Site } from "../types";
@@ -70,24 +72,18 @@ export function SiteFormModal({ site, onClose, onSaved }: SiteFormModalProps) {
       dirty={dirty}
       busy={saving}
       footer={
-        <Flex justify="flex-end" gap={2}>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button colorPalette="blue" onClick={() => void handleSave()} loading={saving}>
+          <Button type="button" onClick={() => void handleSave()} loading={saving}>
             Save
           </Button>
-        </Flex>
+        </div>
       }
     >
-      <Stack gap={4}>
-        {formError ? (
-          <Box bg="#fff5f5" border="1px solid" borderColor="#fecaca" rounded="md" p={3}>
-            <Text fontSize="sm" color="red.700" role="alert">
-              {formError}
-            </Text>
-          </Box>
-        ) : null}
+      <div className="flex flex-col gap-4">
+        {formError ? <Notice tone="error">{formError}</Notice> : null}
 
         <FormField label="Site Name" required error={errors.name}>
           <Input
@@ -123,7 +119,7 @@ export function SiteFormModal({ site, onClose, onSaved }: SiteFormModalProps) {
           label="Active site"
           hint="Sites with labour, attendance or stock history are deactivated, not deleted."
         />
-      </Stack>
+      </div>
     </Modal>
   );
 }

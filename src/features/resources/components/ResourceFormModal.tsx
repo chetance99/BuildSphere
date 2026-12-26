@@ -1,17 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Box,
-  Button,
-  Flex,
-  Heading,
-  Input,
-  NativeSelect,
-  SimpleGrid,
-  Spinner,
-  Stack,
-  Table,
-  Text,
-} from "@chakra-ui/react";
 import { Check, Plus, X } from "lucide-react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
 import { usePagination } from "../../../core/hooks/pagination";
@@ -20,6 +7,19 @@ import { EmptyState } from "../../../core/ui/EmptyState";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { FormField } from "../../../core/ui/FormField";
 import { Modal } from "../../../core/ui/Modal";
+import { Notice } from "../../../core/ui/Notice";
+import { Button } from "../../../core/ui/primitives/button";
+import { Input } from "../../../core/ui/primitives/input";
+import { NativeSelect, NativeSelectOption } from "../../../core/ui/primitives/native-select";
+import { Spinner } from "../../../core/ui/primitives/spinner";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../../core/ui/primitives/table";
 import { Pagination } from "../../../core/ui/Pagination";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { formatIndianNumber } from "../../../core/utils/format";
@@ -338,6 +338,73 @@ export function ResourceFormModal({
     }
   };
 
+  const renderValueList = (
+    label: string,
+    values: string[],
+    setter: (next: string[]) => void,
+    lockedCount: number,
+    placeholder: string
+  ) => (
+    <div>
+      <h3 className="mb-2 text-sm font-semibold">{label}s</h3>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {values.map((value, index) => (
+          <Input
+            key={index}
+            aria-label={`${label} ${index + 1}`}
+            value={value}
+            placeholder={placeholder}
+            readOnly={isReferenced && index < lockedCount}
+            className="read-only:bg-muted"
+            onChange={(event) => {
+              setDirty(true);
+              setFormError(null);
+              updateArrayValue(values, index, event.target.value, setter);
+            }}
+          />
+        ))}
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="mt-3"
+        onClick={() => {
+          setDirty(true);
+          setter([...values, ""]);
+        }}
+      >
+        <Plus aria-hidden="true" />
+        Add {label}
+      </Button>
+    </div>
+  );
+
+  const renderStockChoice = (field: "type" | "unit", options: string[]) =>
+    options.length > 0 ? (
+      <NativeSelect
+        value={stockForm[field]}
+        onChange={(event) =>
+          setStockForm((previous) => ({ ...previous, [field]: event.target.value }))
+        }
+      >
+        <NativeSelectOption value="">Select {field}</NativeSelectOption>
+        {options.map((option) => (
+          <NativeSelectOption key={option} value={option}>
+            {option}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    ) : (
+      <Input
+        value={stockForm[field]}
+        placeholder={`${field === "type" ? "Type" : "Unit"} (optional)`}
+        onChange={(event) =>
+          setStockForm((previous) => ({ ...previous, [field]: event.target.value }))
+        }
+      />
+    );
+
   return (
     <Modal
       open
@@ -349,20 +416,25 @@ export function ResourceFormModal({
       dirty={dirty}
       busy={saving}
       footer={
-        <Flex justify="flex-end" gap={2}>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button colorPalette="blue" onClick={() => void handleSave()} loading={saving} disabled={loading || Boolean(loadError)}>
+          <Button
+            type="button"
+            onClick={() => void handleSave()}
+            loading={saving}
+            disabled={loading || Boolean(loadError)}
+          >
             Save
           </Button>
-        </Flex>
+        </div>
       }
     >
       {loading ? (
-        <Flex justify="center" py={10}>
-          <Spinner size="lg" />
-        </Flex>
+        <div className="flex justify-center py-10">
+          <Spinner className="size-7" />
+        </div>
       ) : loadError ? (
         <ErrorState
           message={loadError}
@@ -373,28 +445,20 @@ export function ResourceFormModal({
           }}
         />
       ) : (
-        <Stack gap={5}>
-          {formError ? (
-            <Box bg="#fff5f5" border="1px solid" borderColor="#fecaca" rounded="md" p={3}>
-              <Text fontSize="sm" color="red.700" role="alert">
-                {formError}
-              </Text>
-            </Box>
-          ) : null}
+        <div className="flex flex-col gap-5">
+          {formError ? <Notice tone="error">{formError}</Notice> : null}
           {isReferenced ? (
-            <Box bg="#fef3c7" border="1px solid" borderColor="#fcd34d" rounded="md" p={3}>
-              <Text fontSize="sm" color="#92400e">
-                This resource is already referenced in work items. Existing types and units
-                stay read-only; you can only add new ones.
-              </Text>
-            </Box>
+            <Notice tone="warning">
+              This resource is already referenced in work items. Existing types and units stay
+              read-only; you can only add new ones.
+            </Notice>
           ) : null}
 
           <FormField label="Resource Name" required error={errors.resourceName}>
             <Input
               value={resourceName}
               readOnly={isReferenced}
-              bg={isReferenced ? "gray.50" : undefined}
+              className="read-only:bg-muted"
               onChange={(event) => {
                 setDirty(true);
                 setFormError(null);
@@ -407,126 +471,50 @@ export function ResourceFormModal({
             />
           </FormField>
 
-          <Box>
-            <Heading size="sm" mb={2}>
-              Types
-            </Heading>
-            <SimpleGrid columns={{ base: 1, md: 3 }} gap={3}>
-              {types.map((type, index) => (
-                <Input
-                  key={index}
-                  value={type}
-                  placeholder="PPC / OPC / 8mm"
-                  readOnly={isReferenced && index < initialTypesCount}
-                  bg={isReferenced && index < initialTypesCount ? "gray.50" : undefined}
-                  onChange={(event) => {
-                    setDirty(true);
-                    setFormError(null);
-                    updateArrayValue(types, index, event.target.value, setTypes);
-                  }}
-                />
-              ))}
-            </SimpleGrid>
-            <Button
-              mt={3}
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setDirty(true);
-                setTypes([...types, ""]);
-              }}
-            >
-              <Plus size={14} />
-              Add Type
-            </Button>
-          </Box>
-
-          <Box>
-            <Heading size="sm" mb={2}>
-              Units
-            </Heading>
-            <SimpleGrid columns={{ base: 1, md: 3 }} gap={3}>
-              {units.map((unit, index) => (
-                <Input
-                  key={index}
-                  value={unit}
-                  placeholder="Bag / Tonne"
-                  readOnly={isReferenced && index < initialUnitsCount}
-                  bg={isReferenced && index < initialUnitsCount ? "gray.50" : undefined}
-                  onChange={(event) => {
-                    setDirty(true);
-                    setFormError(null);
-                    updateArrayValue(units, index, event.target.value, setUnits);
-                  }}
-                />
-              ))}
-            </SimpleGrid>
-            <Button
-              mt={3}
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setDirty(true);
-                setUnits([...units, ""]);
-              }}
-            >
-              <Plus size={14} />
-              Add Unit
-            </Button>
-          </Box>
+          {renderValueList("Type", types, setTypes, initialTypesCount, "PPC / OPC / 8mm")}
+          {renderValueList("Unit", units, setUnits, initialUnitsCount, "Bag / Tonne")}
 
           {!isNew && resourceId ? (
-            <Box borderTop="1px solid" borderColor="gray.200" pt={5}>
-              <Flex justify="space-between" align="center" mb={3} gap={2} wrap="wrap">
-                <Heading size="sm">Stock by Site</Heading>
+            <div className="border-t pt-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">Stock by Site</h3>
                 <Button
+                  type="button"
                   size="sm"
                   variant="outline"
                   onClick={() => setAddStockOpen((open) => !open)}
                 >
-                  {addStockOpen ? <X size={14} /> : <Plus size={14} />}
+                  {addStockOpen ? <X aria-hidden="true" /> : <Plus aria-hidden="true" />}
                   {addStockOpen ? "Close" : "Add stock"}
                 </Button>
-              </Flex>
+              </div>
 
               {addStockOpen ? (
-                <Box
-                  border="1px solid"
-                  borderColor="gray.200"
-                  rounded="md"
-                  p={3}
-                  mb={4}
-                  bg="gray.50"
-                >
-                  <Text fontSize="sm" fontWeight="600" mb={3}>
-                    Add stock to a site
-                  </Text>
-                  <SimpleGrid columns={{ base: 1, sm: 2 }} gap={3}>
+                <div className="mb-4 rounded-lg border bg-muted/50 p-3">
+                  <p className="mb-3 text-sm font-medium">Add stock to a site</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <FormField label="Site" required error={stockFormErrors.siteId}>
-                      <NativeSelect.Root size="sm">
-                        <NativeSelect.Field
-                          value={stockForm.siteId}
-                          onChange={(event) => {
-                            setStockForm((previous) => ({
-                              ...previous,
-                              siteId: event.target.value,
-                            }));
-                            setStockFormErrors((previous) => ({ ...previous, siteId: undefined }));
-                          }}
-                        >
-                          <option value="">Select site</option>
-                          {activeSites.map((site) => (
-                            <option key={site.id} value={site.id}>
-                              {site.name}
-                            </option>
-                          ))}
-                        </NativeSelect.Field>
-                      </NativeSelect.Root>
+                      <NativeSelect
+                        value={stockForm.siteId}
+                        onChange={(event) => {
+                          setStockForm((previous) => ({
+                            ...previous,
+                            siteId: event.target.value,
+                          }));
+                          setStockFormErrors((previous) => ({ ...previous, siteId: undefined }));
+                        }}
+                      >
+                        <NativeSelectOption value="">Select site</NativeSelectOption>
+                        {activeSites.map((site) => (
+                          <NativeSelectOption key={site.id} value={site.id}>
+                            {site.name}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
                     </FormField>
 
                     <FormField label="Quantity" required error={stockFormErrors.quantity}>
                       <Input
-                        size="sm"
                         type="number"
                         value={stockForm.quantity}
                         onChange={(event) => {
@@ -539,84 +527,18 @@ export function ResourceFormModal({
                       />
                     </FormField>
 
-                    <FormField label="Type">
-                      {typeOptions.length > 0 ? (
-                        <NativeSelect.Root size="sm">
-                          <NativeSelect.Field
-                            value={stockForm.type}
-                            onChange={(event) =>
-                              setStockForm((previous) => ({
-                                ...previous,
-                                type: event.target.value,
-                              }))
-                            }
-                          >
-                            <option value="">Select type</option>
-                            {typeOptions.map((type) => (
-                              <option key={type} value={type}>
-                                {type}
-                              </option>
-                            ))}
-                          </NativeSelect.Field>
-                        </NativeSelect.Root>
-                      ) : (
-                        <Input
-                          size="sm"
-                          value={stockForm.type}
-                          placeholder="Type (optional)"
-                          onChange={(event) =>
-                            setStockForm((previous) => ({
-                              ...previous,
-                              type: event.target.value,
-                            }))
-                          }
-                        />
-                      )}
-                    </FormField>
-
-                    <FormField label="Unit">
-                      {unitOptions.length > 0 ? (
-                        <NativeSelect.Root size="sm">
-                          <NativeSelect.Field
-                            value={stockForm.unit}
-                            onChange={(event) =>
-                              setStockForm((previous) => ({
-                                ...previous,
-                                unit: event.target.value,
-                              }))
-                            }
-                          >
-                            <option value="">Select unit</option>
-                            {unitOptions.map((unit) => (
-                              <option key={unit} value={unit}>
-                                {unit}
-                              </option>
-                            ))}
-                          </NativeSelect.Field>
-                        </NativeSelect.Root>
-                      ) : (
-                        <Input
-                          size="sm"
-                          value={stockForm.unit}
-                          placeholder="Unit (optional)"
-                          onChange={(event) =>
-                            setStockForm((previous) => ({
-                              ...previous,
-                              unit: event.target.value,
-                            }))
-                          }
-                        />
-                      )}
-                    </FormField>
-                  </SimpleGrid>
+                    <FormField label="Type">{renderStockChoice("type", typeOptions)}</FormField>
+                    <FormField label="Unit">{renderStockChoice("unit", unitOptions)}</FormField>
+                  </div>
                   {activeSites.length === 0 ? (
-                    <Text fontSize="xs" color="red.600" mt={2}>
+                    <p className="mt-2 text-xs text-destructive">
                       No active sites available. Create an active site from the Sites page first.
-                    </Text>
+                    </p>
                   ) : null}
-                  <Flex justify="flex-end" gap={2} mt={3}>
+                  <div className="mt-3 flex justify-end gap-2">
                     <Button
-                      size="xs"
+                      type="button"
+                      size="sm"
                       variant="outline"
                       onClick={() => {
                         setAddStockOpen(false);
@@ -627,24 +549,24 @@ export function ResourceFormModal({
                       Cancel
                     </Button>
                     <Button
-                      size="xs"
-                      colorPalette="blue"
+                      type="button"
+                      size="sm"
                       onClick={() => void handleAddStock()}
                       loading={addingStock}
                       disabled={activeSites.length === 0}
                     >
-                      <Check size={14} />
+                      <Check aria-hidden="true" />
                       Add Stock
                     </Button>
-                  </Flex>
-                </Box>
+                  </div>
+                </div>
               ) : null}
 
               {stockLoading ? (
-                <Flex align="center" gap={2} py={2} color="gray.500" fontSize="sm">
-                  <Spinner size="sm" />
+                <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+                  <Spinner />
                   Loading stock...
-                </Flex>
+                </div>
               ) : stockError ? (
                 <ErrorState message={stockError} onRetry={() => void refreshStock()} compact />
               ) : stockRows.length === 0 ? (
@@ -654,40 +576,37 @@ export function ResourceFormModal({
                   description="Add stock to a site to enable site-to-site transfers."
                 />
               ) : (
-                <Box>
-                  <Box overflowX="auto" border="1px solid" borderColor="gray.200" rounded="md">
-                    <Table.Root size="sm" bg="white" minW="420px">
-                      <Table.Header>
-                        <Table.Row>
-                          <Table.ColumnHeader>Site</Table.ColumnHeader>
-                          <Table.ColumnHeader>Type</Table.ColumnHeader>
-                          <Table.ColumnHeader>Unit</Table.ColumnHeader>
-                          <Table.ColumnHeader textAlign="end">Quantity</Table.ColumnHeader>
-                        </Table.Row>
-                      </Table.Header>
-                      <Table.Body>
+                <div>
+                  <div className="overflow-hidden rounded-lg border">
+                    <Table>
+                      <TableHeader className="bg-muted/60">
+                        <TableRow>
+                          <TableHead>Site</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Unit</TableHead>
+                          <TableHead className="text-right">Quantity</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {pagedStockRows.map((row) => (
-                          <Table.Row key={row.id}>
-                            <Table.Cell>
+                          <TableRow key={row.id}>
+                            <TableCell className="whitespace-normal">
                               {row.site_name}
                               {!row.site_active ? (
-                                <Text as="span" fontSize="xs" color="gray.500">
-                                  {" "}
-                                  (inactive)
-                                </Text>
+                                <span className="text-xs text-muted-foreground"> (inactive)</span>
                               ) : null}
-                            </Table.Cell>
-                            <Table.Cell>{row.type || "-"}</Table.Cell>
-                            <Table.Cell>{row.unit || "-"}</Table.Cell>
-                            <Table.Cell textAlign="end" fontWeight="600">
+                            </TableCell>
+                            <TableCell>{row.type || "-"}</TableCell>
+                            <TableCell>{row.unit || "-"}</TableCell>
+                            <TableCell className="text-right font-medium tabular-nums">
                               {formatIndianNumber(row.quantity, "0")}
-                            </Table.Cell>
-                          </Table.Row>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </Table.Body>
-                    </Table.Root>
-                  </Box>
-                  <Box mt={3}>
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <div className="mt-3">
                     <Pagination
                       page={stockPagination.page}
                       pageCount={stockPagination.pageCount}
@@ -699,12 +618,12 @@ export function ResourceFormModal({
                       onPageChange={stockPagination.setPage}
                       onPageSizeChange={stockPagination.setPageSize}
                     />
-                  </Box>
-                </Box>
+                  </div>
+                </div>
               )}
 
-              <Box mt={5} borderTop="1px solid" borderColor="gray.200" pt={4}>
-                <Box mb={3}>
+              <div className="mt-5 border-t pt-4">
+                <div className="mb-3">
                   <Checkbox
                     checked={transferEnabled}
                     onChange={(checked) => {
@@ -713,83 +632,79 @@ export function ResourceFormModal({
                     }}
                     label="Transfer to Site"
                   />
-                </Box>
+                </div>
 
                 {transferEnabled ? (
-                  <Stack gap={3}>
+                  <div className="flex flex-col gap-3">
                     {availableStock.length === 0 ? (
-                      <Text fontSize="sm" color="gray.600">
+                      <p className="text-sm text-muted-foreground">
                         No stock available to transfer. Use Add stock first.
-                      </Text>
+                      </p>
                     ) : (
                       <>
-                        <SimpleGrid columns={{ base: 1, md: 2 }} gap={3}>
+                        <div className="grid gap-3 md:grid-cols-2">
                           <FormField label="From site" required>
-                            <NativeSelect.Root size="sm">
-                              <NativeSelect.Field
-                                value={fromKey}
-                                onChange={(event) => {
-                                  const nextKey = event.target.value;
-                                  setFromKey(nextKey);
-                                  setTransferError(null);
-                                  const nextStock =
-                                    availableStock.find((row) => stockKey(row) === nextKey) ?? null;
-                                  if (nextStock && nextStock.site_id === toSiteId) {
-                                    setToSiteId("");
-                                  }
-                                }}
-                              >
-                                <option value="">Select stock</option>
-                                {availableStock.map((row) => {
-                                  const unitSuffix = row.unit ? ` ${row.unit}` : "";
-                                  return (
-                                    <option key={stockKey(row)} value={stockKey(row)}>
-                                      {row.site_name} — {row.type || "-"} / {row.unit || "-"} (Available:{" "}
-                                      {formatIndianNumber(row.quantity, "0")}
-                                      {unitSuffix})
-                                    </option>
-                                  );
-                                })}
-                              </NativeSelect.Field>
-                            </NativeSelect.Root>
+                            <NativeSelect
+                              value={fromKey}
+                              onChange={(event) => {
+                                const nextKey = event.target.value;
+                                setFromKey(nextKey);
+                                setTransferError(null);
+                                const nextStock =
+                                  availableStock.find((row) => stockKey(row) === nextKey) ?? null;
+                                if (nextStock && nextStock.site_id === toSiteId) {
+                                  setToSiteId("");
+                                }
+                              }}
+                            >
+                              <NativeSelectOption value="">Select stock</NativeSelectOption>
+                              {availableStock.map((row) => {
+                                const unitSuffix = row.unit ? ` ${row.unit}` : "";
+                                return (
+                                  <NativeSelectOption key={stockKey(row)} value={stockKey(row)}>
+                                    {row.site_name} — {row.type || "-"} / {row.unit || "-"}{" "}
+                                    (Available: {formatIndianNumber(row.quantity, "0")}
+                                    {unitSuffix})
+                                  </NativeSelectOption>
+                                );
+                              })}
+                            </NativeSelect>
                           </FormField>
 
                           <FormField label="To site" required>
-                            <NativeSelect.Root size="sm" disabled={!selectedStock || transferTargetSites.length === 0}>
-                              <NativeSelect.Field
-                                value={toSiteId}
-                                onChange={(event) => {
-                                  setToSiteId(event.target.value);
-                                  setTransferError(null);
-                                }}
-                              >
-                                <option value="">Select destination site</option>
-                                {transferTargetSites.map((site) => (
-                                  <option key={site.id} value={site.id}>
-                                    {site.name}
-                                  </option>
-                                ))}
-                              </NativeSelect.Field>
-                            </NativeSelect.Root>
+                            <NativeSelect
+                              disabled={!selectedStock || transferTargetSites.length === 0}
+                              value={toSiteId}
+                              onChange={(event) => {
+                                setToSiteId(event.target.value);
+                                setTransferError(null);
+                              }}
+                            >
+                              <NativeSelectOption value="">
+                                Select destination site
+                              </NativeSelectOption>
+                              {transferTargetSites.map((site) => (
+                                <NativeSelectOption key={site.id} value={site.id}>
+                                  {site.name}
+                                </NativeSelectOption>
+                              ))}
+                            </NativeSelect>
                           </FormField>
-                        </SimpleGrid>
+                        </div>
 
                         {selectedStock ? (
-                          <Box bg="blue.50" border="1px solid" borderColor="blue.100" rounded="md" px={3} py={2}>
-                            <Text fontSize="sm" color="blue.800">
-                              Available at {selectedStock.site_name}:{" "}
-                              <strong>
-                                {formatIndianNumber(selectedStock.quantity, "0")}
-                                {selectedStock.unit ? ` ${selectedStock.unit}` : ""}
-                              </strong>
-                            </Text>
-                          </Box>
+                          <Notice tone="info">
+                            Available at {selectedStock.site_name}:{" "}
+                            <strong>
+                              {formatIndianNumber(selectedStock.quantity, "0")}
+                              {selectedStock.unit ? ` ${selectedStock.unit}` : ""}
+                            </strong>
+                          </Notice>
                         ) : null}
 
-                        <Box maxW={{ base: "none", md: "280px" }}>
+                        <div className="md:max-w-70">
                           <FormField label="Quantity" required error={quantityError}>
                             <Input
-                              size="sm"
                               type="number"
                               step="any"
                               value={transferQuantity}
@@ -800,45 +715,43 @@ export function ResourceFormModal({
                               placeholder="Enter quantity"
                             />
                           </FormField>
-                        </Box>
+                        </div>
 
                         {selectedStock && transferTargetSites.length === 0 ? (
-                          <Text fontSize="sm" color="red.600">
+                          <p className="text-sm text-destructive">
                             No other active site is available as a destination.
-                          </Text>
+                          </p>
                         ) : null}
 
                         {transferError ? (
-                          <Text fontSize="sm" color="red.600">
-                            {transferError}
-                          </Text>
+                          <p className="text-sm text-destructive">{transferError}</p>
                         ) : null}
 
-                        <Flex justify="flex-end">
+                        <div className="flex justify-end">
                           <Button
+                            type="button"
                             size="sm"
-                            colorPalette="purple"
                             onClick={() => void handleTransfer()}
                             disabled={!transferValid}
                             loading={transferring}
                           >
                             Submit Transfer
                           </Button>
-                        </Flex>
+                        </div>
                       </>
                     )}
-                  </Stack>
+                  </div>
                 ) : null}
-              </Box>
-            </Box>
+              </div>
+            </div>
           ) : (
-            <Box borderTop="1px solid" borderColor="gray.200" pt={4}>
-              <Text fontSize="sm" color="gray.500">
+            <div className="border-t pt-4">
+              <p className="text-sm text-muted-foreground">
                 Save this resource first, then reopen it to add site stock and make transfers.
-              </Text>
-            </Box>
+              </p>
+            </div>
           )}
-        </Stack>
+        </div>
       )}
     </Modal>
   );

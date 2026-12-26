@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Box, Button, Flex, IconButton, Input, Text } from "@chakra-ui/react";
-import { Pencil, Plus, Search, Trash } from "lucide-react";
+import { Pencil, Plus, Trash } from "lucide-react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
 import { useUrlPagination } from "../../../core/hooks/pagination";
 import { ConfirmDialog } from "../../../core/ui/ConfirmDialog";
@@ -9,6 +8,9 @@ import { DataTable, type DataTableColumn } from "../../../core/ui/DataTable";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { PageHeader } from "../../../core/ui/PageHeader";
 import { Pagination } from "../../../core/ui/Pagination";
+import { SearchInput } from "../../../core/ui/SearchInput";
+import { Button } from "../../../core/ui/primitives/button";
+import { Card } from "../../../core/ui/primitives/card";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { deleteResource } from "../api";
 import { ResourceFormModal } from "../components/ResourceFormModal";
@@ -86,7 +88,7 @@ export default function ResourcesListPage() {
       key: "name",
       header: "Resource Name",
       sortable: true,
-      render: (item) => <strong>{item.name}</strong>,
+      render: (item) => <span className="font-medium">{item.name}</span>,
     },
     {
       key: "types",
@@ -101,186 +103,132 @@ export default function ResourcesListPage() {
     {
       key: "actions",
       header: "Actions",
-      render: (item) => (
-        <Flex gap={0.5} whiteSpace="nowrap">
-          <IconButton
-            aria-label={`Edit ${item.name}`}
-            size="sm"
-            variant="ghost"
-            onClick={() => navigate(`/resources?id=${item.id}`)}
-          >
-            <Pencil size={16} />
-          </IconButton>
-          <IconButton
-            aria-label={`Delete ${item.name}`}
-            size="sm"
-            variant="ghost"
-            colorPalette="red"
-            onClick={() => setDeleteTarget(item)}
-          >
-            <Trash size={16} />
-          </IconButton>
-        </Flex>
-      ),
+      render: (item) => <div className="flex whitespace-nowrap">{renderActions(item)}</div>,
     },
   ];
 
-  const renderMobileCard = (item: Resource) => (
-    <Box>
-      <Text
-        fontWeight="700"
-        fontSize="md"
-        color="gray.800"
-        mb={2}
-        wordBreak="break-word"
-        title={item.name}
+  const renderActions = (item: Resource) => (
+    <>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={`Edit ${item.name}`}
+        title="Edit"
+        onClick={() => navigate(`/resources?id=${item.id}`)}
       >
-        {item.name}
-      </Text>
-      <Flex align="center" gap={3} flexWrap="wrap" mb={3}>
-        <Text fontSize="xs" color="gray.500">
-          Types:{" "}
-          <Text as="span" fontWeight="600" color="blue.600">
-            {item.types || "—"}
-          </Text>
-        </Text>
-        <Text fontSize="xs" color="gray.500">
-          Units:{" "}
-          <Text as="span" fontWeight="600" color="purple.600">
-            {item.units || "—"}
-          </Text>
-        </Text>
-      </Flex>
-      <Flex justify="flex-end" gap={1} borderTop="1px solid" borderColor="gray.100" pt={2}>
-        <IconButton
-          aria-label={`Edit ${item.name}`}
-          size="sm"
-          variant="ghost"
-          onClick={() => navigate(`/resources?id=${item.id}`)}
-        >
-          <Pencil size={16} />
-        </IconButton>
-        <IconButton
-          aria-label={`Delete ${item.name}`}
-          size="sm"
-          variant="ghost"
-          colorPalette="red"
-          onClick={() => setDeleteTarget(item)}
-        >
-          <Trash size={16} />
-        </IconButton>
-      </Flex>
-    </Box>
+        <Pencil aria-hidden="true" />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        className="text-destructive hover:text-destructive"
+        aria-label={`Delete ${item.name}`}
+        title="Delete"
+        onClick={() => setDeleteTarget(item)}
+      >
+        <Trash aria-hidden="true" />
+      </Button>
+    </>
+  );
+
+  const renderMobileCard = (item: Resource) => (
+    <div>
+      <p className="mb-2 font-semibold break-words">{item.name}</p>
+      <dl className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        <div className="flex gap-1">
+          <dt className="text-muted-foreground">Types:</dt>
+          <dd className="font-medium">{item.types || "—"}</dd>
+        </div>
+        <div className="flex gap-1">
+          <dt className="text-muted-foreground">Units:</dt>
+          <dd className="font-medium">{item.units || "—"}</dd>
+        </div>
+      </dl>
+      <div className="flex justify-end gap-1 border-t pt-2">{renderActions(item)}</div>
+    </div>
   );
 
   return (
-    <Box>
+    <div>
       <PageHeader
         title="Resources"
         description="Manage the resource master, per-site stock and transfers."
         actions={
-          <Button size="sm" colorPalette="blue" onClick={() => navigate("/resources?new=1")}>
-            <Plus size={16} />
+          <Button onClick={() => navigate("/resources?new=1")}>
+            <Plus aria-hidden="true" />
             Create
           </Button>
         }
       />
 
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }} mb={4}>
-        <Flex gap={3} wrap="wrap" align="center">
-          <Box flex={{ base: "1 1 100%", sm: "1 1 240px" }} maxW={{ base: "none", sm: "320px" }}>
-            <Flex
-              align="center"
-              gap={2}
-              border="1px solid"
-              borderColor="gray.300"
-              rounded="md"
-              px={3}
-              h="36px"
-              bg="white"
-            >
-              <Search size={15} color="#718096" />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name, type or unit"
-                aria-label="Search resources"
-                border="none"
-                outline="none"
-                p={0}
-                h="auto"
-                bg="transparent"
-                _focus={{ boxShadow: "none" }}
-              />
-            </Flex>
-          </Box>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by name, type or unit"
+          aria-label="Search resources"
+        />
+        {search.trim() ? (
+          <Button size="sm" variant="ghost" onClick={() => setSearch("")}>
+            Clear search
+          </Button>
+        ) : null}
+        <p className="text-sm text-muted-foreground sm:ml-auto">
+          {filteredResources.length} of {resources.length}
+        </p>
+      </div>
 
-          {search.trim() ? (
-            <Button size="xs" variant="ghost" onClick={() => setSearch("")}>
-              Clear search
-            </Button>
-          ) : null}
-
-          <Text fontSize="sm" color="gray.500" ml={{ base: 0, sm: "auto" }}>
-            {filteredResources.length} of {resources.length}
-          </Text>
-        </Flex>
-      </Box>
-
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }}>
-        {error ? (
+      {error ? (
+        <Card>
           <ErrorState message={error} onRetry={() => void reload()} />
-        ) : (
-          <DataTable
-            columns={columns}
-            rows={pagedResources}
-            getRowKey={(item) => item.id}
-            loading={loading}
-            loadingLabel="Loading resources..."
-            tableMinWidth="560px"
-            sort={{
-              key: "name",
-              direction: sortDirection,
-              onSort: () =>
-                setSortDirection((current) => (current === "asc" ? "desc" : "asc")),
-            }}
-            renderMobileCard={renderMobileCard}
-            emptyTitle={resources.length === 0 ? "No resources yet" : "No matching resources"}
-            emptyDescription={
-              resources.length === 0
-                ? "Create a resource to start tracking stock across sites."
-                : "Try changing your search text."
-            }
-            emptyAction={
-              resources.length === 0 ? (
-                <Button size="sm" colorPalette="blue" onClick={() => navigate("/resources?new=1")}>
-                  <Plus size={15} />
-                  Create resource
-                </Button>
-              ) : (
-                <Button size="sm" variant="outline" onClick={() => setSearch("")}>
-                  Clear search
-                </Button>
-              )
-            }
-            pagination={
-              <Box w="100%">
-                <Pagination
-                  page={pagination.page}
-                  pageCount={pagination.pageCount}
-                  pageSize={pagination.pageSize}
-                  totalItems={pagination.totalItems}
-                  startIndex={pagination.startIndex}
-                  endIndex={pagination.endIndex}
-                  itemLabel="resources"
-                  onPageChange={pagination.setPage}
-                  onPageSizeChange={pagination.setPageSize}
-                />
-              </Box>
-            }
-          />
-        )}
-      </Box>
+        </Card>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={pagedResources}
+          getRowKey={(item) => item.id}
+          loading={loading}
+          loadingLabel="Loading resources..."
+          tableMinWidth="560px"
+          sort={{
+            key: "name",
+            direction: sortDirection,
+            onSort: () => setSortDirection((current) => (current === "asc" ? "desc" : "asc")),
+          }}
+          renderMobileCard={renderMobileCard}
+          emptyTitle={resources.length === 0 ? "No resources yet" : "No matching resources"}
+          emptyDescription={
+            resources.length === 0
+              ? "Create a resource to start tracking stock across sites."
+              : "Try changing your search text."
+          }
+          emptyAction={
+            resources.length === 0 ? (
+              <Button size="sm" onClick={() => navigate("/resources?new=1")}>
+                <Plus aria-hidden="true" />
+                Create resource
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" onClick={() => setSearch("")}>
+                Clear search
+              </Button>
+            )
+          }
+          pagination={
+            <Pagination
+              page={pagination.page}
+              pageCount={pagination.pageCount}
+              pageSize={pagination.pageSize}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              itemLabel="resources"
+              onPageChange={pagination.setPage}
+              onPageSizeChange={pagination.setPageSize}
+            />
+          }
+        />
+      )}
 
       {modalOpen ? (
         <ResourceFormModal
@@ -307,6 +255,6 @@ export default function ResourcesListPage() {
         tone="danger"
         onConfirm={handleConfirmDelete}
       />
-    </Box>
+    </div>
   );
 }
