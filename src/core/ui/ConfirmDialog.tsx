@@ -1,5 +1,14 @@
 import { useState, type ReactNode } from "react";
-import { Button, Dialog, Flex, Text } from "@chakra-ui/react";
+import { Button } from "./primitives/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "./primitives/alert-dialog";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -46,38 +55,33 @@ export function ConfirmDialog({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={(details) => { if (!details.open) handleCancel(); }} size="sm">
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content>
-          <Dialog.Header>
-            <Dialog.Title>{title}</Dialog.Title>
-          </Dialog.Header>
-          <Dialog.Body>
-            {typeof description === "string" ? (
-              <Text fontSize="sm" color="gray.600">
-                {description}
-              </Text>
-            ) : (
-              description
-            )}
-          </Dialog.Body>
-          <Dialog.Footer>
-            <Flex gap={2} justify="flex-end" w="100%">
-              <Button variant="outline" onClick={handleCancel} disabled={busy}>
-                {cancelLabel}
-              </Button>
-              <Button
-                colorPalette={tone === "danger" ? "red" : "blue"}
-                onClick={() => void handleConfirm()}
-                loading={busy}
-              >
-                {confirmLabel}
-              </Button>
-            </Flex>
-          </Dialog.Footer>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) handleCancel();
+      }}
+    >
+      <AlertDialogContent {...(description ? {} : { "aria-describedby": undefined })}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description ? (
+            <AlertDialogDescription asChild>
+              <div>{description}</div>
+            </AlertDialogDescription>
+          ) : null}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>
+          <Button
+            type="button"
+            variant={tone === "danger" ? "destructive" : "default"}
+            loading={busy}
+            onClick={() => void handleConfirm()}
+          >
+            {confirmLabel}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

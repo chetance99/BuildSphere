@@ -1,5 +1,6 @@
-import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { cn } from "@/core/lib/utils";
+import { Button } from "./primitives/button";
 
 interface ErrorStateProps {
   message: string;
@@ -9,27 +10,20 @@ interface ErrorStateProps {
 
 export function ErrorState({ message, onRetry, compact = false }: ErrorStateProps) {
   return (
-    <Flex
-      direction="column"
-      align="center"
-      justify="center"
-      textAlign="center"
-      py={compact ? 4 : 8}
-      px={4}
-      gap={2}
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center gap-2 px-4 text-center",
+        compact ? "py-4" : "py-8"
+      )}
     >
-      <Box color="#dc2626">
-        <AlertTriangle size={22} />
-      </Box>
-      <Text fontSize="sm" color="gray.600" wordBreak="break-word">
-        {message}
-      </Text>
+      <AlertTriangle className="size-5 text-destructive" aria-hidden="true" />
+      <p className="text-sm break-words text-muted-foreground">{message}</p>
       {onRetry ? (
-        <Button size="xs" variant="outline" onClick={onRetry}>
-          <RotateCcw size={13} />
+        <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+          <RotateCcw aria-hidden="true" />
           Retry
         </Button>
       ) : null}
-    </Flex>
+    </div>
   );
 }

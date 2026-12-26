@@ -1,9 +1,25 @@
 import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Box, Button, Flex, IconButton, Text } from "@chakra-ui/react";
-import { HardHat, LogOut } from "lucide-react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
 import { useAuth } from "../core/auth/useAuth";
+import { cn } from "../core/lib/utils";
+import { BrandMark } from "../core/ui/Brand";
 import { ConfirmDialog } from "../core/ui/ConfirmDialog";
+import { Avatar, AvatarFallback } from "../core/ui/primitives/avatar";
+import { Button } from "../core/ui/primitives/button";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from "../core/ui/primitives/sidebar";
 import { modules } from "./modules";
 
 const navItems = modules
@@ -24,38 +40,25 @@ const navItems = modules
 
 function Brand() {
   return (
-    <Flex align="center" gap={3}>
-      <Flex
-        w="36px"
-        h="36px"
-        rounded="lg"
-        flexShrink={0}
-        align="center"
-        justify="center"
-        background="linear-gradient(135deg, #0f4866 0%, #6d3aa7 100%)"
-        color="white"
-      >
-        <HardHat size={19} />
-      </Flex>
-      <Box minW={0}>
-        <Text fontWeight="800" fontSize="md" color="gray.800" lineHeight="1.1">
-          BuildSphere
-        </Text>
-        <Text fontSize="xs" color="gray.500" lineHeight="1.2">
-          Sai Surya Construction
-        </Text>
-      </Box>
-    </Flex>
+    <div className="flex min-w-0 items-center gap-2.5">
+      <BrandMark className="size-8" />
+      <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+        <p className="truncate text-sm leading-tight font-semibold">BuildSphere</p>
+        <p className="truncate text-xs text-muted-foreground">Sai Surya Construction</p>
+      </div>
+    </div>
   );
 }
 
 export function AppLayout() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { user, signOut } = useAuth();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const email = user?.email ?? "Signed in";
   const initial = (user?.email ?? "U").charAt(0).toUpperCase();
+  const isActive = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
 
   const handleSignOut = async () => {
     await signOut();
@@ -64,190 +67,108 @@ export function AppLayout() {
   };
 
   return (
-    <Flex minH="100vh" w="100%" bg="#f5f7fa">
-      <Box
-        as="aside"
-        display={{ base: "none", md: "flex" }}
-        flexDirection="column"
-        w="248px"
-        flexShrink={0}
-        bg="white"
-        borderRight="1px solid"
-        borderColor="gray.200"
-        position="sticky"
-        top={0}
-        h="100vh"
-        overflowY="auto"
-      >
-        <Box px={4} py={4} borderBottom="1px solid" borderColor="gray.100">
+    <SidebarProvider defaultOpen={!document.cookie.includes("sidebar_state=false")}>
+      <Sidebar collapsible="icon">
+        <SidebarHeader className="h-14 justify-center border-b">
           <Brand />
-        </Box>
+        </SidebarHeader>
 
-        <Box as="nav" aria-label="Primary" flex="1" px={3} py={4}>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.id}
-                to={item.path}
-                style={{ textDecoration: "none", display: "block" }}
-              >
-                {({ isActive }) => (
-                  <Flex
-                    align="center"
-                    gap={3}
-                    px={3}
-                    py={2.5}
-                    mb={1}
-                    rounded="md"
-                    fontSize="sm"
-                    fontWeight={isActive ? "700" : "500"}
-                    color={isActive ? "#5b21b6" : "gray.600"}
-                    bg={isActive ? "rgba(109,58,167,0.10)" : "transparent"}
-                    borderLeft="3px solid"
-                    borderLeftColor={isActive ? "#6d3aa7" : "transparent"}
-                    _hover={{ bg: isActive ? "rgba(109,58,167,0.12)" : "gray.100" }}
-                    transition="background 0.15s ease"
-                  >
-                    <Icon size={18} />
-                    {item.label}
-                  </Flex>
-                )}
-              </NavLink>
-            );
-          })}
-        </Box>
+        <SidebarContent>
+          <SidebarGroup>
+            <nav aria-label="Primary">
+              <SidebarMenu className="gap-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <SidebarMenuItem key={item.id}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isActive(item.path)}
+                        tooltip={item.label}
+                        className="h-9"
+                      >
+                        <NavLink to={item.path}>
+                          <Icon aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </nav>
+          </SidebarGroup>
+        </SidebarContent>
 
-        <Box p={4} borderTop="1px solid" borderColor="gray.200">
-          <Flex align="center" gap={3} mb={3} minW={0}>
-            <Flex
-              w="34px"
-              h="34px"
-              rounded="full"
-              bg="#e8f1f7"
-              color="#0f4866"
-              align="center"
-              justify="center"
-              fontWeight="700"
-              fontSize="sm"
-              flexShrink={0}
-            >
-              {initial}
-            </Flex>
-            <Box minW={0}>
-              <Text
-                fontSize="sm"
-                fontWeight="600"
-                color="gray.800"
-                overflow="hidden"
-                textOverflow="ellipsis"
-                whiteSpace="nowrap"
-                title={email}
-              >
-                {email}
-              </Text>
-              <Text fontSize="xs" color="gray.500">
-                Signed in
-              </Text>
-            </Box>
-          </Flex>
-          <Button size="sm" variant="outline" w="100%" onClick={() => setConfirmOpen(true)}>
-            <LogOut size={15} />
-            Sign Out
-          </Button>
-        </Box>
-      </Box>
+        <SidebarFooter className="border-t">
+          <div className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:hidden">
+            <Avatar>
+              <AvatarFallback className="bg-accent font-medium text-accent-foreground">
+                {initial}
+              </AvatarFallback>
+            </Avatar>
+            <p className="min-w-0 truncate text-sm" title={email}>
+              {email}
+            </p>
+          </div>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Sign Out" onClick={() => setConfirmOpen(true)}>
+                <LogOut aria-hidden="true" />
+                <span>Sign Out</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+      </Sidebar>
 
-      <Box flex="1" minW={0} display="flex" flexDirection="column">
-        <Flex
-          display={{ base: "flex", md: "none" }}
-          position="sticky"
-          top={0}
-          zIndex={20}
-          bg="white"
-          borderBottom="1px solid"
-          borderColor="gray.200"
-          px={4}
-          py={3}
-          align="center"
-          justify="space-between"
-          gap={3}
-        >
-          <Brand />
-          <IconButton
-            aria-label="Sign out"
-            size="sm"
+      <SidebarInset className="min-w-0">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b bg-card px-4">
+          <SidebarTrigger className="hidden md:inline-flex" />
+          <div className="md:hidden">
+            <Brand />
+          </div>
+          <Button
             variant="ghost"
+            size="icon"
+            className="md:hidden"
+            aria-label="Sign out"
             onClick={() => setConfirmOpen(true)}
           >
-            <LogOut size={18} />
-          </IconButton>
-        </Flex>
+            <LogOut aria-hidden="true" />
+          </Button>
+        </header>
 
-        <Box
-          as="main"
-          flex="1"
-          w="100%"
-          maxW="1440px"
-          mx="auto"
-          p={{ base: 4, md: 6 }}
-          pb={{ base: "88px", md: 6 }}
-        >
+        <div className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-24 md:p-6">
           <Outlet />
-        </Box>
-      </Box>
+        </div>
+      </SidebarInset>
 
-      <Box
-        as="nav"
+      <nav
         aria-label="Primary mobile navigation"
-        className="bottom-nav"
-        display={{ base: "block", md: "none" }}
-        position="fixed"
-        bottom={0}
-        left={0}
-        right={0}
-        bg="white"
-        borderTop="1px solid"
-        borderColor="gray.200"
-        zIndex={30}
-        boxShadow="0 -2px 10px rgba(0,0,0,0.04)"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom,0px)] md:hidden"
       >
-        <Flex>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const shortLabel = item.id === "attendance" ? "Attendance" : item.label;
-            return (
-              <NavLink
-                key={item.id}
-                to={item.path}
-                style={{ flex: 1, minWidth: 0, textDecoration: "none" }}
-              >
-                {({ isActive }) => (
-                  <Flex
-                    direction="column"
-                    align="center"
-                    justify="center"
-                    gap={0.5}
-                    py={2}
-                    px={1}
-                    color={isActive ? "#5b21b6" : "gray.500"}
-                  >
-                    <Icon size={18} />
-                    <Text
-                      fontSize="10px"
-                      fontWeight={isActive ? "700" : "500"}
-                      textAlign="center"
-                      lineHeight="1.15"
-                    >
-                      {shortLabel}
-                    </Text>
-                  </Flex>
-                )}
-              </NavLink>
-            );
-          })}
-        </Flex>
-      </Box>
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const shortLabel = item.id === "attendance" ? "Attendance" : item.label;
+          const active = isActive(item.path);
+          return (
+            <NavLink
+              key={item.id}
+              to={item.path}
+              className={cn(
+                "flex min-w-0 flex-1 flex-col items-center gap-1 px-1 py-2 text-[10px] leading-tight",
+                active ? "font-semibold text-primary" : "text-muted-foreground"
+              )}
+            >
+              <span className={cn("rounded-full px-3 py-0.5", active && "bg-accent")}>
+                <Icon className="size-4.5" aria-hidden="true" />
+              </span>
+              <span className="max-w-full truncate">{shortLabel}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
 
       <ConfirmDialog
         open={confirmOpen}
@@ -259,6 +180,6 @@ export function AppLayout() {
         tone="danger"
         onConfirm={handleSignOut}
       />
-    </Flex>
+    </SidebarProvider>
   );
 }

@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
-import { Box, Button, Skeleton, Table } from "@chakra-ui/react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { cn } from "@/core/lib/utils";
 import { EmptyState } from "./EmptyState";
+import { Card } from "./primitives/card";
+import { Skeleton } from "./primitives/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./primitives/table";
 
 export interface DataTableColumn<T> {
   key: string;
@@ -34,6 +44,8 @@ interface DataTableProps<T> {
   tableMinWidth?: string;
 }
 
+const ALIGN = { left: "text-left", right: "text-right", center: "text-center" } as const;
+
 export function DataTable<T>({
   columns,
   rows,
@@ -58,144 +70,113 @@ export function DataTable<T>({
           : "descending"
         : "none"
       : undefined;
+    const SortIcon = !active ? ArrowUpDown : sort?.direction === "asc" ? ArrowUp : ArrowDown;
 
     return (
-      <Table.ColumnHeader
+      <TableHead
         key={column.key}
-        textAlign={column.align ?? "left"}
-        width={column.width}
-        whiteSpace="nowrap"
+        style={{ width: column.width }}
+        className={cn("px-3 text-xs text-muted-foreground", ALIGN[column.align ?? "left"])}
         aria-sort={ariaSort}
       >
         {column.sortable && sort ? (
-          <Button
-            variant="ghost"
-            size="xs"
-            px={1}
-            h="auto"
-            fontWeight="600"
-            color={active ? "purple.700" : "gray.700"}
-            justifyContent={column.align === "right" ? "flex-end" : "flex-start"}
-            w="100%"
+          <button
+            type="button"
+            className={cn(
+              "inline-flex items-center gap-1 rounded-sm font-medium hover:text-foreground",
+              active && "text-primary"
+            )}
             onClick={() => sort.onSort(column.key)}
           >
             {column.header}
-            {active ? (
-              sort.direction === "asc" ? (
-                <ArrowUp size={12} />
-              ) : (
-                <ArrowDown size={12} />
-              )
-            ) : (
-              <ArrowUpDown size={12} opacity={0.45} />
-            )}
-          </Button>
+            <SortIcon className={cn("size-3", !active && "opacity-45")} aria-hidden="true" />
+          </button>
         ) : (
           column.header
         )}
-      </Table.ColumnHeader>
+      </TableHead>
     );
   };
 
+  const paginationSlot = pagination ? <div className="mt-3 w-full">{pagination}</div> : null;
+
   if (!loading && rows.length === 0) {
     return (
-      <Box w="100%">
-        <EmptyState
-          title={emptyTitle}
-          description={emptyDescription}
-          action={emptyAction}
-        />
-        {pagination ? <Box w="100%" mt={3}>{pagination}</Box> : null}
-      </Box>
+      <div className="w-full">
+        <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
+        {paginationSlot}
+      </div>
     );
   }
 
   return (
-    <Box w="100%">
-      {loading ? (
-        renderMobileCard ? (
-          <Box display={{ base: "flex", md: "none" }} flexDirection="column" gap={3}>
-            {Array.from({ length: Math.min(loadingRows, 3) }, (_, index) => (
-              <Box
-                key={index}
-                border="1px solid"
-                borderColor="gray.200"
-                rounded="md"
-                p={4}
-              >
-                <Skeleton height="16px" width="60%" mb={3} />
-                <Skeleton height="12px" width="40%" mb={2} />
-                <Skeleton height="12px" width="75%" />
-              </Box>
-            ))}
-          </Box>
-        ) : null
-      ) : renderMobileCard ? (
-        <Box display={{ base: "flex", md: "none" }} flexDirection="column" gap={3}>
-          {rows.map((row, index) => (
-            <Box
-              key={getRowKey(row, index)}
-              border="1px solid"
-              borderColor="gray.200"
-              rounded="md"
-              p={4}
-              bg="white"
-            >
-              {renderMobileCard(row)}
-            </Box>
-          ))}
-        </Box>
+    <div className="w-full">
+      {renderMobileCard ? (
+        <div className="flex flex-col gap-3 md:hidden">
+          {loading
+            ? Array.from({ length: Math.min(loadingRows, 3) }, (_, index) => (
+                <Card key={index} className="gap-2 px-4">
+                  <Skeleton className="h-4 w-3/5" />
+                  <Skeleton className="h-3 w-2/5" />
+                  <Skeleton className="h-3 w-3/4" />
+                </Card>
+              ))
+            : rows.map((row, index) => (
+                <Card key={getRowKey(row, index)} className="block px-4">
+                  {renderMobileCard(row)}
+                </Card>
+              ))}
+        </div>
       ) : null}
 
-      <Box
-        display={renderMobileCard ? { base: "none", md: "block" } : "block"}
-        overflowX="auto"
-        w="100%"
-        border="1px solid"
-        borderColor="gray.200"
-        rounded="md"
+      <div
+        className={cn(
+          "w-full overflow-hidden rounded-lg border bg-card",
+          renderMobileCard && "hidden md:block"
+        )}
         aria-busy={loading || undefined}
       >
         {loading ? (
-          <Box srOnly role="status">
+          <div className="sr-only" role="status">
             {loadingLabel}
-          </Box>
+          </div>
         ) : null}
-        <Table.Root size="sm" minW={tableMinWidth} bg="white">
-          <Table.Header>
-            <Table.Row>{columns.map(renderHeaderCell)}</Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {loading ? (
-              Array.from({ length: loadingRows }, (_, rowIndex) => (
-                <Table.Row key={rowIndex}>
-                  {columns.map((column) => (
-                    <Table.Cell key={column.key}>
-                      <Skeleton height="14px" width="80%" />
-                    </Table.Cell>
-                  ))}
-                </Table.Row>
-              ))
-            ) : (
-              rows.map((row, index) => (
-                <Table.Row key={getRowKey(row, index)}>
-                  {columns.map((column) => (
-                    <Table.Cell
-                      key={column.key}
-                      textAlign={column.align ?? "left"}
-                      verticalAlign="middle"
-                    >
-                      {column.render(row)}
-                    </Table.Cell>
-                  ))}
-                </Table.Row>
-              ))
-            )}
-          </Table.Body>
-        </Table.Root>
-      </Box>
+        <Table style={{ minWidth: tableMinWidth }}>
+          <TableHeader className="bg-muted/60">
+            <TableRow className="hover:bg-transparent">{columns.map(renderHeaderCell)}</TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading
+              ? Array.from({ length: loadingRows }, (_, rowIndex) => (
+                  <TableRow key={rowIndex}>
+                    {columns.map((column) => (
+                      <TableCell key={column.key} className="px-3 py-3">
+                        <Skeleton className="h-3.5 w-4/5" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              : rows.map((row, index) => (
+                  <TableRow key={getRowKey(row, index)}>
+                    {columns.map((column) => (
+                      <TableCell
+                        key={column.key}
+                        className={cn(
+                          "px-3 py-2.5 whitespace-normal",
+                          ALIGN[column.align ?? "left"],
+                          column.align === "right" && "tabular-nums"
+                        )}
+                      >
+                        {column.render(row)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+          </TableBody>
+        </Table>
+      </div>
 
-      {pagination ? <Box w="100%" mt={3}>{pagination}</Box> : null}
-    </Box>
+      {paginationSlot}
+    </div>
   );
 }

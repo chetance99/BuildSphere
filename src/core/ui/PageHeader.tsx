@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Box, Flex, Heading, Text } from "@chakra-ui/react";
 
 interface PageHeaderProps {
   title: string;
@@ -9,24 +8,12 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
-    <Flex
-      align={{ base: "flex-start", sm: "center" }}
-      justify="space-between"
-      direction={{ base: "column", sm: "row" }}
-      gap={3}
-      mb={4}
-    >
-      <Box>
-        <Heading size="lg" color="gray.800">
-          {title}
-        </Heading>
-        {description ? (
-          <Text fontSize="sm" color="gray.600" mt={1}>
-            {description}
-          </Text>
-        ) : null}
-      </Box>
-      {actions ? <Flex gap={2} wrap="wrap">{actions}</Flex> : null}
-    </Flex>
+    <div className="mb-5 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="min-w-0">
+        <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
+        {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+    </div>
   );
 }

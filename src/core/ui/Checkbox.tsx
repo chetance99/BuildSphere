@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { Box, Text } from "@chakra-ui/react";
+import { useId, type ReactNode } from "react";
+import { Checkbox as CheckboxControl } from "./primitives/checkbox";
+import { Label } from "./primitives/label";
 
 interface CheckboxProps {
   checked: boolean;
@@ -10,39 +11,19 @@ interface CheckboxProps {
 }
 
 export function Checkbox({ checked, onChange, label, hint, disabled }: CheckboxProps) {
+  const id = useId();
   return (
-    <Box>
-      <label
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          cursor: disabled ? "not-allowed" : "pointer",
-          opacity: disabled ? 0.6 : 1,
-        }}
-      >
-        <input
-          type="checkbox"
+    <div>
+      <div className="flex items-center gap-2">
+        <CheckboxControl
+          id={id}
           checked={checked}
           disabled={disabled}
-          onChange={(event) => onChange(event.target.checked)}
-          style={{
-            width: "16px",
-            height: "16px",
-            accentColor: "#0f4866",
-            flexShrink: 0,
-            cursor: disabled ? "not-allowed" : "pointer",
-          }}
+          onCheckedChange={(next) => onChange(next === true)}
         />
-        <Text as="span" fontSize="sm" fontWeight="600" color="gray.800">
-          {label}
-        </Text>
-      </label>
-      {hint ? (
-        <Text fontSize="xs" color="gray.500" mt={1}>
-          {hint}
-        </Text>
-      ) : null}
-    </Box>
+        <Label htmlFor={id}>{label}</Label>
+      </div>
+      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
   );
 }

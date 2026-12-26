@@ -25,89 +25,22 @@ export default function OfflineBanner() {
 
   return (
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 99999,
-        background: "linear-gradient(135deg, #0f4866 0%, #6d3aa7 100%)",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "20px",
-        padding: "32px",
-        textAlign: "center",
-      }}
+      role="alert"
+      className="fixed inset-0 z-[99999] flex flex-col items-center justify-center gap-5 bg-background p-8 text-center"
     >
-      <div
-        style={{
-          width: "88px",
-          height: "88px",
-          borderRadius: "50%",
-          background: "rgba(255,255,255,0.12)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          animation: "pulse 2s ease-in-out infinite",
-        }}
-      >
-        <WifiOff size={40} color="white" />
+      <div className="flex size-20 animate-pulse items-center justify-center rounded-full bg-accent text-accent-foreground">
+        <WifiOff className="size-9" aria-hidden="true" />
       </div>
-
       <div>
-        <p
-          style={{
-            color: "white",
-            fontSize: "22px",
-            fontWeight: "700",
-            margin: "0 0 8px",
-            fontFamily: "system-ui, sans-serif",
-          }}
-        >
-          No Internet Connection
-        </p>
-        <p
-          style={{
-            color: "rgba(255,255,255,0.75)",
-            fontSize: "15px",
-            margin: 0,
-            lineHeight: 1.5,
-            fontFamily: "system-ui, sans-serif",
-          }}
-        >
+        <p className="text-xl font-semibold">No Internet Connection</p>
+        <p className="mt-2 text-sm text-muted-foreground">
           Please enable Wi-Fi or mobile data to continue using BuildSphere.
         </p>
       </div>
-
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          background: "rgba(255,255,255,0.1)",
-          borderRadius: "24px",
-          padding: "10px 20px",
-          marginTop: "8px",
-        }}
-      >
-        <Wifi size={16} color="rgba(255,255,255,0.6)" />
-        <span
-          style={{
-            color: "rgba(255,255,255,0.6)",
-            fontSize: "13px",
-            fontFamily: "system-ui, sans-serif",
-          }}
-        >
-          Waiting for connection...
-        </span>
+      <div className="flex items-center gap-2 rounded-full border bg-card px-5 py-2.5 text-xs text-muted-foreground">
+        <Wifi className="size-4" aria-hidden="true" />
+        Waiting for connection...
       </div>
-
-      <style>{`
-        @keyframes pulse {
-          0%, 100% { transform: scale(1);   opacity: 1; }
-          50%       { transform: scale(1.1); opacity: 0.8; }
-        }
-      `}</style>
     </div>
   );
 }

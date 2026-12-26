@@ -1,12 +1,8 @@
-import { Box, Button, Flex, IconButton, NativeSelect, Text } from "@chakra-ui/react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { PAGE_SIZE_OPTIONS } from "../hooks/pagination";
 import { getPaginationItems } from "./paginationItems";
+import { Button } from "./primitives/button";
+import { NativeSelect, NativeSelectOption } from "./primitives/native-select";
 
 interface PaginationProps {
   page: number;
@@ -36,95 +32,61 @@ export function Pagination({
   if (totalItems === 0) return null;
 
   const items = getPaginationItems(page, pageCount);
-  const firstItem = totalItems === 0 ? 0 : startIndex + 1;
   const isFirst = page <= 1;
   const isLast = page >= pageCount;
 
-  return (
-    <Flex
-      w="100%"
-      align={{ base: "stretch", lg: "center" }}
-      justify="space-between"
-      direction={{ base: "column", lg: "row" }}
-      gap={{ base: 2.5, lg: 4 }}
+  const step = (label: string, target: number, disabled: boolean, Icon: typeof ChevronLeft) => (
+    <Button
+      type="button"
+      size="icon-sm"
+      variant="outline"
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onPageChange(target)}
     >
-      <Text
-        fontSize="xs"
-        color="gray.600"
-        aria-live="polite"
-        flexShrink={0}
-      >
+      <Icon aria-hidden="true" />
+    </Button>
+  );
+
+  return (
+    <div className="flex w-full flex-col justify-between gap-2.5 lg:flex-row lg:items-center lg:gap-4">
+      <p className="shrink-0 text-xs text-muted-foreground" aria-live="polite">
         Showing{" "}
-        <Text as="strong" color="gray.800">
-          {firstItem}–{endIndex}
-        </Text>{" "}
-        of{" "}
-        <Text as="strong" color="gray.800">
-          {totalItems}
-        </Text>{" "}
-        {itemLabel}
-      </Text>
+        <strong className="font-medium text-foreground">
+          {startIndex + 1}–{endIndex}
+        </strong>{" "}
+        of <strong className="font-medium text-foreground">{totalItems}</strong> {itemLabel}
+      </p>
 
-      <Flex
-        align="center"
-        justify="space-between"
-        gap={{ base: 2, sm: 3 }}
-        wrap="wrap"
-        w={{ base: "100%", lg: "auto" }}
-      >
-        <Flex align="center" gap={1.5} flexShrink={0}>
-          <Text as="span" fontSize="xs" color="gray.500" whiteSpace="nowrap">
-            Rows
-          </Text>
-          <NativeSelect.Root size="xs" w="68px">
-            <NativeSelect.Field
-              aria-label="Rows per page"
-              value={String(pageSize)}
-              height="32px"
-              rounded="md"
-              bg="white"
-              onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            >
-              {pageSizeOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </NativeSelect.Field>
-          </NativeSelect.Root>
-        </Flex>
+      <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:gap-3 lg:w-auto">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="text-xs whitespace-nowrap text-muted-foreground">Rows</span>
+          <NativeSelect
+            size="sm"
+            className="w-18"
+            aria-label="Rows per page"
+            value={String(pageSize)}
+            onChange={(event) => onPageSizeChange(Number(event.target.value))}
+          >
+            {pageSizeOptions.map((option) => (
+              <NativeSelectOption key={option} value={option}>
+                {option}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
 
-        <Box as="nav" aria-label="Pagination" ml={{ base: "auto", lg: 0 }}>
-          <Flex align="center" justify="center" wrap="wrap" gap={{ base: 1, sm: 1.5 }}>
-            <IconButton
-              aria-label="First page"
-              size="sm"
-              variant="outline"
-              disabled={isFirst}
-              onClick={() => onPageChange(1)}
-            >
-              <ChevronsLeft size={15} />
-            </IconButton>
-            <IconButton
-              aria-label="Previous page"
-              size="sm"
-              variant="outline"
-              disabled={isFirst}
-              onClick={() => onPageChange(page - 1)}
-            >
-              <ChevronLeft size={15} />
-            </IconButton>
-
+        <nav aria-label="Pagination" className="ml-auto lg:ml-0">
+          <div className="flex flex-wrap items-center justify-center gap-1">
+            {step("First page", 1, isFirst, ChevronsLeft)}
+            {step("Previous page", page - 1, isFirst, ChevronLeft)}
             {items.map((item) =>
               typeof item === "number" ? (
                 <Button
                   key={item}
-                  size="sm"
-                  minW="32px"
-                  px={0}
-                  variant={item === page ? "solid" : "ghost"}
-                  colorPalette={item === page ? "purple" : "gray"}
-                  fontWeight={item === page ? "700" : "500"}
+                  type="button"
+                  size="icon-sm"
+                  variant={item === page ? "default" : "ghost"}
                   aria-label={`Page ${item}`}
                   aria-current={item === page ? "page" : undefined}
                   onClick={() => onPageChange(item)}
@@ -132,40 +94,16 @@ export function Pagination({
                   {item}
                 </Button>
               ) : (
-                <Text
-                  key={item}
-                  as="span"
-                  fontSize="sm"
-                  color="gray.400"
-                  px={1}
-                  aria-hidden="true"
-                >
+                <span key={item} className="px-1 text-sm text-muted-foreground" aria-hidden="true">
                   …
-                </Text>
+                </span>
               )
             )}
-
-            <IconButton
-              aria-label="Next page"
-              size="sm"
-              variant="outline"
-              disabled={isLast}
-              onClick={() => onPageChange(page + 1)}
-            >
-              <ChevronRight size={15} />
-            </IconButton>
-            <IconButton
-              aria-label="Last page"
-              size="sm"
-              variant="outline"
-              disabled={isLast}
-              onClick={() => onPageChange(pageCount)}
-            >
-              <ChevronsRight size={15} />
-            </IconButton>
-          </Flex>
-        </Box>
-      </Flex>
-    </Flex>
+            {step("Next page", page + 1, isLast, ChevronRight)}
+            {step("Last page", pageCount, isLast, ChevronsRight)}
+          </div>
+        </nav>
+      </div>
+    </div>
   );
 }

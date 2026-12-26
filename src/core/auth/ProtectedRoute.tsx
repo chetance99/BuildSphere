@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { Box, Spinner } from "@chakra-ui/react";
+import { FullPageSpinner } from "../ui/FullPageSpinner";
 import { useAuth } from "./useAuth";
 
 export function ProtectedRoute() {
@@ -7,11 +7,7 @@ export function ProtectedRoute() {
   const location = useLocation();
 
   if (loading) {
-    return (
-      <Box minH="100vh" display="flex" alignItems="center" justifyContent="center">
-        <Spinner size="lg" />
-      </Box>
-    );
+    return <FullPageSpinner />;
   }
 
   if (!session) {
