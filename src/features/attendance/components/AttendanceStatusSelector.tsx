@@ -1,4 +1,5 @@
-import { Box, Button, Flex, Input, Text } from "@chakra-ui/react";
+import { Button } from "../../../core/ui/primitives/button";
+import { Input } from "../../../core/ui/primitives/input";
 import {
   ATTENDANCE_STATUS_OPTIONS,
   type AttendanceStatus,
@@ -20,19 +21,22 @@ export function AttendanceStatusSelector({
   onOvertimeHoursChange,
 }: AttendanceStatusSelectorProps) {
   return (
-    <Box>
-      <Flex gap={1.5} wrap="wrap">
+    <div>
+      <div className="flex flex-wrap gap-1.5">
         {ATTENDANCE_STATUS_OPTIONS.map((option) => {
           const selected = status === option.value;
           return (
             <Button
               key={option.value}
-              size="xs"
-              variant={selected ? "solid" : "outline"}
-              borderColor={selected ? option.color : "gray.300"}
-              color={selected ? option.color : "gray.600"}
-              bg={selected ? option.bg : "white"}
-              _hover={{ bg: selected ? option.bg : "gray.50" }}
+              type="button"
+              size="sm"
+              variant="outline"
+              className={selected ? "font-semibold" : "text-muted-foreground"}
+              style={
+                selected
+                  ? { background: option.bg, color: option.color, borderColor: option.color }
+                  : undefined
+              }
               onClick={() => onStatusChange(option.value)}
               aria-pressed={selected}
             >
@@ -42,25 +46,23 @@ export function AttendanceStatusSelector({
         })}
         {status !== "" ? (
           <Button
-            size="xs"
+            type="button"
+            size="sm"
             variant="ghost"
-            color="gray.500"
+            className="text-muted-foreground"
             aria-label="Clear status for this labourer"
             onClick={() => onStatusChange("")}
           >
             Clear
           </Button>
         ) : null}
-      </Flex>
+      </div>
 
       {status === "overtime" ? (
-        <Box mt={2} maxW="170px">
-          <Flex align="center" gap={2}>
-            <Text fontSize="xs" color="gray.600" whiteSpace="nowrap">
-              OT hours
-            </Text>
+        <div className="mt-2 max-w-44">
+          <div className="flex items-center gap-2">
+            <span className="text-xs whitespace-nowrap text-muted-foreground">OT hours</span>
             <Input
-              size="xs"
               type="number"
               min={0}
               max={16}
@@ -69,15 +71,12 @@ export function AttendanceStatusSelector({
               onChange={(event) => onOvertimeHoursChange(event.target.value)}
               placeholder="e.g. 2"
               aria-label="Overtime hours"
+              aria-invalid={error ? true : undefined}
             />
-          </Flex>
-          {error ? (
-            <Text fontSize="xs" color="red.600" mt={1}>
-              {error}
-            </Text>
-          ) : null}
-        </Box>
+          </div>
+          {error ? <p className="mt-1 text-xs text-destructive">{error}</p> : null}
+        </div>
       ) : null}
-    </Box>
+    </div>
   );
 }

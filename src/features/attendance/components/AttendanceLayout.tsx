@@ -1,5 +1,5 @@
-import { Box, Tabs } from "@chakra-ui/react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Tabs, TabsList, TabsTrigger } from "../../../core/ui/primitives/tabs";
 
 const TABS = [
   { value: "mark", label: "Mark Attendance", path: "/attendance" },
@@ -16,46 +16,28 @@ export function AttendanceLayout() {
       ?.value ?? "mark";
 
   return (
-    <Box>
-      <Tabs.Root
+    <div>
+      {/* Manual activation: focus returning to a tab must not navigate again. */}
+      <Tabs
         value={active}
-        colorPalette="purple"
-        variant="line"
-        onValueChange={(details) => {
-          const next = TABS.find((tab) => tab.value === details.value);
+        activationMode="manual"
+        onValueChange={(value) => {
+          const next = TABS.find((tab) => tab.value === value);
           if (next) navigate(next.path);
         }}
-        mb={5}
+        className="mb-5"
       >
-        <Tabs.List
-          className="hide-scrollbar"
-          w="100%"
-          gap={1}
-          borderBottom="1px solid"
-          borderColor="gray.200"
-          overflowX="auto"
-          overflowY="hidden"
-        >
-          {TABS.map((tab) => (
-            <Tabs.Trigger
-              key={tab.value}
-              value={tab.value}
-              whiteSpace="nowrap"
-              flexShrink={0}
-              px={{ base: 3, sm: 4 }}
-              py={3}
-              fontSize="sm"
-              fontWeight="600"
-              color="gray.500"
-              _hover={{ color: "purple.600" }}
-              _selected={{ color: "purple.700" }}
-            >
-              {tab.label}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
-      </Tabs.Root>
+        <div className="hide-scrollbar overflow-x-auto border-b">
+          <TabsList variant="line" className="h-10">
+            {TABS.map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value}>
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+      </Tabs>
       <Outlet />
-    </Box>
+    </div>
   );
 }

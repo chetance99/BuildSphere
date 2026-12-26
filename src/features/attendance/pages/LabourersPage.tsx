@@ -1,20 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
-import {
-  Box,
-  Button,
-  Flex,
-  IconButton,
-  Input,
-  NativeSelect,
-  Text,
-} from "@chakra-ui/react";
-import { Pencil, Plus, Search } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useUrlPagination } from "../../../core/hooks/pagination";
 import { DataTable, type DataTableColumn } from "../../../core/ui/DataTable";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { PageHeader } from "../../../core/ui/PageHeader";
 import { Pagination } from "../../../core/ui/Pagination";
+import { SearchInput } from "../../../core/ui/SearchInput";
 import { StatusBadge } from "../../../core/ui/StatusBadge";
+import { Button } from "../../../core/ui/primitives/button";
+import { Card } from "../../../core/ui/primitives/card";
+import { NativeSelect, NativeSelectOption } from "../../../core/ui/primitives/native-select";
 import { formatIndianNumber } from "../../../core/utils/format";
 import { LabourerFormModal } from "../components/LabourerFormModal";
 import { useAttendanceSites, useLabourers } from "../hooks";
@@ -120,7 +115,7 @@ export default function LabourersPage() {
       key: "name",
       header: "Name",
       sortable: true,
-      render: (labourer) => <strong>{labourer.name}</strong>,
+      render: (labourer) => <span className="font-medium">{labourer.name}</span>,
     },
     {
       key: "phone",
@@ -152,56 +147,49 @@ export default function LabourersPage() {
     {
       key: "actions",
       header: "Actions",
-      render: (labourer) => (
-        <IconButton
-          aria-label={`Edit ${labourer.name}`}
-          size="sm"
-          variant="ghost"
-          onClick={() => openEdit(labourer)}
-        >
-          <Pencil size={16} />
-        </IconButton>
-      ),
+      render: (labourer) => renderEdit(labourer),
     },
   ];
 
+  const renderEdit = (labourer: Labourer) => (
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      aria-label={`Edit ${labourer.name}`}
+      title="Edit"
+      onClick={() => openEdit(labourer)}
+    >
+      <Pencil aria-hidden="true" />
+    </Button>
+  );
+
   const renderMobileCard = (labourer: Labourer) => (
-    <Box>
-      <Flex justify="space-between" align="flex-start" gap={2} mb={2}>
-        <Box minW={0}>
-          <Text fontWeight="700" fontSize="md" color="gray.800" wordBreak="break-word">
-            {labourer.name}
-          </Text>
-          <Text fontSize="xs" color="gray.500">
+    <div>
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold break-words">{labourer.name}</p>
+          <p className="text-xs text-muted-foreground">
             {labourer.trade || "No trade"} · {labourer.site_name || "Unassigned"}
-          </Text>
-        </Box>
+          </p>
+        </div>
         <LabourerStatusBadge active={labourer.is_active} />
-      </Flex>
-      <Flex justify="space-between" align="center" gap={2} mb={2}>
-        <Text fontSize="xs" color="gray.600">
-          {labourer.phone || "No phone"}
-        </Text>
-        <Text fontSize="sm" fontWeight="600" color="gray.800">
-          ₹{formatIndianNumber(labourer.daily_wage, "0")}/day
-        </Text>
-      </Flex>
-      <Flex justify="flex-end" borderTop="1px solid" borderColor="gray.100" pt={2}>
-        <IconButton
-          aria-label={`Edit ${labourer.name}`}
-          size="sm"
-          variant="ghost"
-          onClick={() => openEdit(labourer)}
-        >
-          <Pencil size={16} />
-        </IconButton>
-      </Flex>
-    </Box>
+      </div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">{labourer.phone || "No phone"}</span>
+        <span className="font-medium">₹{formatIndianNumber(labourer.daily_wage, "0")}/day</span>
+      </div>
+      <div className="flex justify-end border-t pt-2">{renderEdit(labourer)}</div>
+    </div>
   );
 
   const error = labourersState.error ?? sitesState.error;
   const loading = labourersState.loading || sitesState.loading;
   const hasFilters = Boolean(search.trim() || siteFilter !== "all");
+
+  const clearFilters = () => {
+    setSearch("");
+    setSiteFilter("all");
+  };
 
   const retry = () => {
     void labourersState.reload();
@@ -209,146 +197,99 @@ export default function LabourersPage() {
   };
 
   return (
-    <Box>
+    <div>
       <PageHeader
         title="Labourers"
         description="Manage the labour master, their trades, wages and home sites."
         actions={
-          <Button size="sm" colorPalette="blue" onClick={openCreate}>
-            <Plus size={16} />
+          <Button onClick={openCreate}>
+            <Plus aria-hidden="true" />
             Add Labourer
           </Button>
         }
       />
 
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }} mb={4}>
-        <Flex gap={3} wrap="wrap" align="center">
-          <Box flex={{ base: "1 1 100%", sm: "1 1 240px" }} maxW={{ base: "none", sm: "320px" }}>
-            <Flex
-              align="center"
-              gap={2}
-              border="1px solid"
-              borderColor="gray.300"
-              rounded="md"
-              px={3}
-              h="36px"
-              bg="white"
-            >
-              <Search size={15} color="#718096" />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name, trade or phone"
-                aria-label="Search labourers"
-                border="none"
-                outline="none"
-                p={0}
-                h="auto"
-                bg="transparent"
-                _focus={{ boxShadow: "none" }}
-              />
-            </Flex>
-          </Box>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by name, trade or phone"
+          aria-label="Search labourers"
+        />
+        <NativeSelect
+          className="sm:w-56"
+          aria-label="Filter by site"
+          value={siteFilter}
+          onChange={(event) => setSiteFilter(event.target.value)}
+        >
+          <NativeSelectOption value="all">All sites</NativeSelectOption>
+          <NativeSelectOption value="unassigned">Unassigned</NativeSelectOption>
+          {sitesState.sites.map((site) => (
+            <NativeSelectOption key={site.id} value={site.id}>
+              {site.name}
+              {!site.is_active ? " (inactive)" : ""}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        {hasFilters ? (
+          <Button size="sm" variant="ghost" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        ) : null}
+        <p className="text-sm text-muted-foreground sm:ml-auto">
+          {filtered.length} of {labourersState.labourers.length}
+        </p>
+      </div>
 
-          <Box minW="180px" flex={{ base: "1 1 100%", sm: "0 1 220px" }}>
-            <NativeSelect.Root size="sm">
-              <NativeSelect.Field
-                aria-label="Filter by site"
-                value={siteFilter}
-                onChange={(event) => setSiteFilter(event.target.value)}
-                h="36px"
-              >
-                <option value="all">All sites</option>
-                <option value="unassigned">Unassigned</option>
-                {sitesState.sites.map((site) => (
-                  <option key={site.id} value={site.id}>
-                    {site.name}
-                    {!site.is_active ? " (inactive)" : ""}
-                  </option>
-                ))}
-              </NativeSelect.Field>
-            </NativeSelect.Root>
-          </Box>
-
-          {hasFilters ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() => {
-                setSearch("");
-                setSiteFilter("all");
-              }}
-            >
-              Clear filters
-            </Button>
-          ) : null}
-
-          <Text fontSize="sm" color="gray.500" ml={{ base: 0, sm: "auto" }}>
-            {filtered.length} of {labourersState.labourers.length}
-          </Text>
-        </Flex>
-      </Box>
-
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }}>
-        {error ? (
+      {error ? (
+        <Card>
           <ErrorState message={error} onRetry={retry} />
-        ) : (
-          <DataTable
-            columns={columns}
-            rows={pagedLabourers}
-            getRowKey={(labourer) => labourer.id}
-            loading={loading}
-            loadingLabel="Loading labourers..."
-            tableMinWidth="680px"
-            sort={{ key: sortKey, direction: sortDirection, onSort: handleSort }}
-            renderMobileCard={renderMobileCard}
-            emptyTitle={
-              labourersState.labourers.length === 0
-                ? "No labourers yet"
-                : "No matching labourers"
-            }
-            emptyDescription={
-              labourersState.labourers.length === 0
-                ? "Add a labourer to start marking attendance."
-                : "Try changing the search text or site filter."
-            }
-            emptyAction={
-              labourersState.labourers.length === 0 ? (
-                <Button size="sm" colorPalette="blue" onClick={openCreate}>
-                  <Plus size={15} />
-                  Add labourer
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setSearch("");
-                    setSiteFilter("all");
-                  }}
-                >
-                  Clear filters
-                </Button>
-              )
-            }
-            pagination={
-              <Box w="100%">
-                <Pagination
-                  page={pagination.page}
-                  pageCount={pagination.pageCount}
-                  pageSize={pagination.pageSize}
-                  totalItems={pagination.totalItems}
-                  startIndex={pagination.startIndex}
-                  endIndex={pagination.endIndex}
-                  itemLabel="labourers"
-                  onPageChange={pagination.setPage}
-                  onPageSizeChange={pagination.setPageSize}
-                />
-              </Box>
-            }
-          />
-        )}
-      </Box>
+        </Card>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={pagedLabourers}
+          getRowKey={(labourer) => labourer.id}
+          loading={loading}
+          loadingLabel="Loading labourers..."
+          tableMinWidth="680px"
+          sort={{ key: sortKey, direction: sortDirection, onSort: handleSort }}
+          renderMobileCard={renderMobileCard}
+          emptyTitle={
+            labourersState.labourers.length === 0 ? "No labourers yet" : "No matching labourers"
+          }
+          emptyDescription={
+            labourersState.labourers.length === 0
+              ? "Add a labourer to start marking attendance."
+              : "Try changing the search text or site filter."
+          }
+          emptyAction={
+            labourersState.labourers.length === 0 ? (
+              <Button size="sm" onClick={openCreate}>
+                <Plus aria-hidden="true" />
+                Add labourer
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            )
+          }
+          pagination={
+            <Pagination
+              page={pagination.page}
+              pageCount={pagination.pageCount}
+              pageSize={pagination.pageSize}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              itemLabel="labourers"
+              onPageChange={pagination.setPage}
+              onPageSizeChange={pagination.setPageSize}
+            />
+          }
+        />
+      )}
 
       {formOpen ? (
         <LabourerFormModal
@@ -359,6 +300,6 @@ export default function LabourersPage() {
           onSaved={handleSaved}
         />
       ) : null}
-    </Box>
+    </div>
   );
 }

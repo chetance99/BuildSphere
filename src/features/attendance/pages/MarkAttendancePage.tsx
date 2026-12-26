@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useBlocker } from "react-router-dom";
-import {
-  Box,
-  Button,
-  Flex,
-  NativeSelect,
-  Spinner,
-  Table,
-  Text,
-} from "@chakra-ui/react";
 import { CheckCheck, Eraser, Save } from "lucide-react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
 import { ConfirmDialog } from "../../../core/ui/ConfirmDialog";
+import { DataTable, type DataTableColumn } from "../../../core/ui/DataTable";
+import { DateInput } from "../../../core/ui/DateInput";
 import { EmptyState } from "../../../core/ui/EmptyState";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { FormField } from "../../../core/ui/FormField";
 import { PageHeader } from "../../../core/ui/PageHeader";
+import { Button } from "../../../core/ui/primitives/button";
+import { Card } from "../../../core/ui/primitives/card";
+import { Input } from "../../../core/ui/primitives/input";
+import { NativeSelect, NativeSelectOption } from "../../../core/ui/primitives/native-select";
+import { Spinner } from "../../../core/ui/primitives/spinner";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { formatDate, toISODate } from "../../../core/utils/format";
 import { listAttendanceForDate, saveAttendanceSheet } from "../api";
@@ -300,104 +298,126 @@ export default function MarkAttendancePage() {
   const activeSites = sitesState.sites.filter((site) => site.is_active);
   const selectedSite = sitesState.sites.find((site) => site.id === siteId);
 
+  const renderNote = (row: MarkRow) => (
+    <Input
+      value={row.note}
+      placeholder="Optional note"
+      aria-label={`Note for ${row.name}`}
+      onChange={(event) => updateRow(row.labourerId, { note: event.target.value })}
+    />
+  );
+
+  const renderStatus = (row: MarkRow) => (
+    <AttendanceStatusSelector
+      status={row.status}
+      overtimeHours={row.overtimeHours}
+      error={rowErrors[row.labourerId]}
+      onStatusChange={(status) => handleStatusChange(row.labourerId, status)}
+      onOvertimeHoursChange={(value) => updateRow(row.labourerId, { overtimeHours: value })}
+    />
+  );
+
+  const columns: DataTableColumn<MarkRow>[] = [
+    {
+      key: "name",
+      header: "Labourer",
+      render: (row) => (
+        <div>
+          <p className="font-medium">{row.name}</p>
+          {row.existing ? <p className="text-xs text-success">Already marked</p> : null}
+        </div>
+      ),
+    },
+    {
+      key: "trade",
+      header: "Trade",
+      render: (row) => <span className="text-muted-foreground">{row.trade || "-"}</span>,
+    },
+    { key: "wage", header: "Daily Wage", render: (row) => `₹${row.dailyWage}` },
+    {
+      key: "status",
+      header: "Status",
+      render: (row) => <div className="min-w-92">{renderStatus(row)}</div>,
+    },
+    { key: "note", header: "Note", width: "220px", render: renderNote },
+  ];
+
+  const renderMobileCard = (row: MarkRow) => (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="font-semibold">{row.name}</p>
+          <p className="text-xs text-muted-foreground">
+            {row.trade || "No trade"} · ₹{row.dailyWage}/day
+          </p>
+        </div>
+        {row.existing ? (
+          <span className="text-xs whitespace-nowrap text-success">Already marked</span>
+        ) : null}
+      </div>
+      {renderStatus(row)}
+      {renderNote(row)}
+    </div>
+  );
+
+  const actionsDisabled = !siteId || sheetLoading || rows.length === 0;
+
   return (
-    <Box>
+    <div>
       <PageHeader
         title="Mark Attendance"
         description="Choose a date and site, then mark each labourer. Saving again updates that day."
       />
 
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }} mb={4}>
-        <Flex gap={4} wrap="wrap" align="flex-end">
-          <Box minW={{ base: "100%", sm: "180px" }} flex={{ base: "1", md: "0 1 190px" }}>
-            <FormField label="Date" required error={dateError ?? undefined}>
-              <input
-                type="date"
-                value={date}
-                max={today}
-                onChange={(event) => handleDateChange(event.target.value)}
-                style={{
-                  width: "100%",
-                  height: "36px",
-                  borderRadius: "6px",
-                  border: "1px solid #cbd5e0",
-                  padding: "0 10px",
-                  background: "white",
-                  fontSize: "14px",
-                }}
-              />
-            </FormField>
-          </Box>
+      <Card className="mb-4 gap-3 px-3 md:px-4">
+        <div className="flex flex-wrap items-end gap-4">
+          <FormField
+            label="Date"
+            required
+            error={dateError ?? undefined}
+            className="sm:w-48"
+          >
+            <DateInput value={date} max={today} clearable={false} onChange={handleDateChange} />
+          </FormField>
 
-          <Box minW={{ base: "100%", sm: "220px" }} flex={{ base: "1", md: "0 1 240px" }}>
-            <FormField label="Site" required>
-              <NativeSelect.Root size="sm">
-                <NativeSelect.Field
-                  value={siteId}
-                  onChange={(event) => handleSiteChange(event.target.value)}
-                >
-                  <option value="">Select site</option>
-                  {activeSites.map((site) => (
-                    <option key={site.id} value={site.id}>
-                      {site.name}
-                    </option>
-                  ))}
-                </NativeSelect.Field>
-              </NativeSelect.Root>
-            </FormField>
-          </Box>
+          <FormField label="Site" required className="sm:w-60">
+            <NativeSelect value={siteId} onChange={(event) => handleSiteChange(event.target.value)}>
+              <NativeSelectOption value="">Select site</NativeSelectOption>
+              {activeSites.map((site) => (
+                <NativeSelectOption key={site.id} value={site.id}>
+                  {site.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </FormField>
 
-          <Flex gap={2} wrap="wrap" ml={{ base: 0, md: "auto" }}>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleMarkAllPresent}
-              disabled={!siteId || sheetLoading || rows.length === 0}
-            >
-              <CheckCheck size={15} />
+          <div className="flex flex-wrap gap-2 md:ml-auto">
+            <Button variant="outline" onClick={handleMarkAllPresent} disabled={actionsDisabled}>
+              <CheckCheck aria-hidden="true" />
               Mark all present
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleClear}
-              disabled={!siteId || sheetLoading || rows.length === 0}
-            >
-              <Eraser size={15} />
+            <Button variant="outline" onClick={handleClear} disabled={actionsDisabled}>
+              <Eraser aria-hidden="true" />
               Clear
             </Button>
-            <Button
-              size="sm"
-              colorPalette="blue"
-              onClick={() => void handleSave()}
-              loading={saving}
-              disabled={!siteId || sheetLoading || rows.length === 0}
-            >
-              <Save size={15} />
+            <Button onClick={() => void handleSave()} loading={saving} disabled={actionsDisabled}>
+              <Save aria-hidden="true" />
               Save Attendance
             </Button>
-          </Flex>
-        </Flex>
-
-        {dateError ? (
-          <Text fontSize="xs" color="red.600" mt={2}>
-            {dateError}
-          </Text>
-        ) : null}
+          </div>
+        </div>
 
         {sitesState.error ? (
-          <Box mt={3}>
-            <ErrorState message={sitesState.error} onRetry={() => void sitesState.reload()} compact />
-          </Box>
+          <ErrorState message={sitesState.error} onRetry={() => void sitesState.reload()} compact />
         ) : null}
-      </Box>
+      </Card>
 
       {!siteId ? (
-        <Box bg="white" rounded="md" shadow="sm" p={4}>
+        <Card>
           {sitesState.loading ? (
-            <Flex justify="center" py={8}>
-              <Spinner />
-            </Flex>
+            <div className="flex justify-center py-8">
+              <Spinner className="size-6" />
+            </div>
           ) : activeSites.length === 0 ? (
             <EmptyState
               title="No active sites"
@@ -409,9 +429,9 @@ export default function MarkAttendancePage() {
               description="Only active labourers assigned to the selected site are shown."
             />
           )}
-        </Box>
+        </Card>
       ) : sheetError ? (
-        <Box bg="white" rounded="md" shadow="sm" p={4}>
+        <Card>
           <ErrorState
             message={sheetError}
             onRetry={() => {
@@ -419,158 +439,46 @@ export default function MarkAttendancePage() {
               setReloadToken((token) => token + 1);
             }}
           />
-        </Box>
+        </Card>
       ) : sheetLoading || labourersState.loading ? (
-        <Box bg="white" rounded="md" shadow="sm" p={4}>
-          <Flex justify="center" align="center" gap={2} py={8} color="gray.500">
-            <Spinner size="sm" />
-            <Text fontSize="sm">Loading attendance sheet...</Text>
-          </Flex>
-        </Box>
+        <Card>
+          <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+            <Spinner />
+            Loading attendance sheet...
+          </div>
+        </Card>
       ) : rows.length === 0 ? (
-        <Box bg="white" rounded="md" shadow="sm" p={4}>
+        <Card>
           <EmptyState
             title="No active labourers at this site"
             description={`Add labourers assigned to ${selectedSite?.name ?? "this site"} on the Labourers tab.`}
           />
-        </Box>
+        </Card>
       ) : (
-        <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }}>
-          <Flex justify="space-between" align="center" gap={2} wrap="wrap" mb={3}>
-            <Text fontSize="sm" color="gray.600">
+        <div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
               {formatDate(date)} · {selectedSite?.name ?? "Site"} · {rows.length} labourers
-            </Text>
-            <Flex gap={3} wrap="wrap" fontSize="xs" color="gray.600">
-              <Text>Present: {counts.present}</Text>
-              <Text>Absent: {counts.absent}</Text>
-              <Text>Half-day: {counts.half_day}</Text>
-              <Text>Overtime: {counts.overtime}</Text>
-              <Text color={unmarkedCount > 0 ? "#b45309" : "gray.600"}>
+            </p>
+            <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+              <span>Present: {counts.present}</span>
+              <span>Absent: {counts.absent}</span>
+              <span>Half-day: {counts.half_day}</span>
+              <span>Overtime: {counts.overtime}</span>
+              <span className={unmarkedCount > 0 ? "text-warning" : undefined}>
                 Unmarked: {unmarkedCount}
-              </Text>
-            </Flex>
-          </Flex>
+              </span>
+            </div>
+          </div>
 
-          <Box
-            display={{ base: "none", md: "block" }}
-            overflowX="auto"
-            w="100%"
-            border="1px solid"
-            borderColor="gray.200"
-            rounded="md"
-          >
-            <Table.Root size="sm" bg="white">
-              <Table.Header>
-                <Table.Row>
-                  <Table.ColumnHeader>Labourer</Table.ColumnHeader>
-                  <Table.ColumnHeader>Trade</Table.ColumnHeader>
-                  <Table.ColumnHeader>Daily Wage</Table.ColumnHeader>
-                  <Table.ColumnHeader>Status</Table.ColumnHeader>
-                  <Table.ColumnHeader>Note</Table.ColumnHeader>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {rows.map((row) => (
-                  <Table.Row key={row.labourerId} verticalAlign="top">
-                    <Table.Cell>
-                      <Text fontWeight="600" color="gray.800">
-                        {row.name}
-                      </Text>
-                      {row.existing ? (
-                        <Text fontSize="xs" color="green.600">
-                          Already marked
-                        </Text>
-                      ) : null}
-                    </Table.Cell>
-                    <Table.Cell color="gray.600">{row.trade || "-"}</Table.Cell>
-                    <Table.Cell>₹{row.dailyWage}</Table.Cell>
-                    <Table.Cell minW="260px">
-                      <AttendanceStatusSelector
-                        status={row.status}
-                        overtimeHours={row.overtimeHours}
-                        error={rowErrors[row.labourerId]}
-                        onStatusChange={(status) => handleStatusChange(row.labourerId, status)}
-                        onOvertimeHoursChange={(value) =>
-                          updateRow(row.labourerId, { overtimeHours: value })
-                        }
-                      />
-                    </Table.Cell>
-                    <Table.Cell minW="160px">
-                      <input
-                        type="text"
-                        value={row.note}
-                        placeholder="Optional note"
-                        onChange={(event) =>
-                          updateRow(row.labourerId, { note: event.target.value })
-                        }
-                        style={{
-                          width: "100%",
-                          height: "30px",
-                          borderRadius: "6px",
-                          border: "1px solid #cbd5e0",
-                          padding: "0 8px",
-                          fontSize: "13px",
-                        }}
-                      />
-                    </Table.Cell>
-                  </Table.Row>
-                ))}
-              </Table.Body>
-            </Table.Root>
-          </Box>
-
-          <Box display={{ base: "flex", md: "none" }} flexDirection="column" gap={3}>
-            {rows.map((row) => (
-              <Box
-                key={row.labourerId}
-                border="1px solid"
-                borderColor="gray.200"
-                rounded="md"
-                p={3}
-              >
-                <Flex justify="space-between" align="flex-start" gap={2} mb={2}>
-                  <Box>
-                    <Text fontWeight="700" color="gray.800">
-                      {row.name}
-                    </Text>
-                    <Text fontSize="xs" color="gray.500">
-                      {row.trade || "No trade"} · ₹{row.dailyWage}/day
-                    </Text>
-                  </Box>
-                  {row.existing ? (
-                    <Text fontSize="xs" color="green.600" whiteSpace="nowrap">
-                      Already marked
-                    </Text>
-                  ) : null}
-                </Flex>
-                <AttendanceStatusSelector
-                  status={row.status}
-                  overtimeHours={row.overtimeHours}
-                  error={rowErrors[row.labourerId]}
-                  onStatusChange={(status) => handleStatusChange(row.labourerId, status)}
-                  onOvertimeHoursChange={(value) =>
-                    updateRow(row.labourerId, { overtimeHours: value })
-                  }
-                />
-                <input
-                  type="text"
-                  value={row.note}
-                  placeholder="Optional note"
-                  onChange={(event) => updateRow(row.labourerId, { note: event.target.value })}
-                  style={{
-                    width: "100%",
-                    height: "34px",
-                    borderRadius: "6px",
-                    border: "1px solid #cbd5e0",
-                    padding: "0 8px",
-                    fontSize: "13px",
-                    marginTop: "10px",
-                  }}
-                />
-              </Box>
-            ))}
-          </Box>
-        </Box>
+          <DataTable
+            columns={columns}
+            rows={rows}
+            getRowKey={(row) => row.labourerId}
+            tableMinWidth="900px"
+            renderMobileCard={renderMobileCard}
+          />
+        </div>
       )}
 
       <ConfirmDialog
@@ -601,6 +509,6 @@ export default function MarkAttendancePage() {
           if (blocker.state === "blocked") blocker.proceed();
         }}
       />
-    </Box>
+    </div>
   );
 }

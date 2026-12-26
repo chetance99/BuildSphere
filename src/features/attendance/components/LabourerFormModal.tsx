@@ -1,18 +1,12 @@
 import { useState } from "react";
-import {
-  Box,
-  Button,
-  Flex,
-  Input,
-  NativeSelect,
-  SimpleGrid,
-  Stack,
-  Text,
-} from "@chakra-ui/react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
 import { Checkbox } from "../../../core/ui/Checkbox";
 import { FormField } from "../../../core/ui/FormField";
 import { Modal } from "../../../core/ui/Modal";
+import { Notice } from "../../../core/ui/Notice";
+import { Button } from "../../../core/ui/primitives/button";
+import { Input } from "../../../core/ui/primitives/input";
+import { NativeSelect, NativeSelectOption } from "../../../core/ui/primitives/native-select";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { isValidPhone } from "../../../core/utils/validation";
 import { saveLabourer } from "../api";
@@ -102,24 +96,18 @@ export function LabourerFormModal({
       dirty={dirty}
       busy={saving}
       footer={
-        <Flex justify="flex-end" gap={2}>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button colorPalette="blue" onClick={() => void handleSave()} loading={saving}>
+          <Button type="button" onClick={() => void handleSave()} loading={saving}>
             Save
           </Button>
-        </Flex>
+        </div>
       }
     >
-      <Stack gap={4}>
-        {errors.form ? (
-          <Box bg="#fff5f5" border="1px solid" borderColor="#fecaca" rounded="md" p={3}>
-            <Text fontSize="sm" color="red.700">
-              {errors.form}
-            </Text>
-          </Box>
-        ) : null}
+      <div className="flex flex-col gap-4">
+        {errors.form ? <Notice tone="error">{errors.form}</Notice> : null}
 
         <FormField label="Full Name" required error={errors.name}>
           <Input
@@ -133,7 +121,7 @@ export function LabourerFormModal({
           />
         </FormField>
 
-        <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
+        <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Phone" error={errors.phone}>
             <Input
               value={phone}
@@ -156,9 +144,9 @@ export function LabourerFormModal({
               placeholder="e.g. Mason / Helper"
             />
           </FormField>
-        </SimpleGrid>
+        </div>
 
-        <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
+        <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Daily Wage (₹)" required error={errors.dailyWage}>
             <Input
               type="number"
@@ -175,26 +163,23 @@ export function LabourerFormModal({
           </FormField>
 
           <FormField label="Home Site">
-            <NativeSelect.Root size="sm" h="40px">
-              <NativeSelect.Field
-                value={siteId}
-                onChange={(event) => {
-                  setDirty(true);
-                  setSiteId(event.target.value);
-                }}
-                height="40px"
-              >
-                <option value="">No site assigned</option>
-                {sites.map((site) => (
-                  <option key={site.id} value={site.id}>
-                    {site.name}
-                    {!site.is_active ? " (inactive)" : ""}
-                  </option>
-                ))}
-              </NativeSelect.Field>
-            </NativeSelect.Root>
+            <NativeSelect
+              value={siteId}
+              onChange={(event) => {
+                setDirty(true);
+                setSiteId(event.target.value);
+              }}
+            >
+              <NativeSelectOption value="">No site assigned</NativeSelectOption>
+              {sites.map((site) => (
+                <NativeSelectOption key={site.id} value={site.id}>
+                  {site.name}
+                  {!site.is_active ? " (inactive)" : ""}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
           </FormField>
-        </SimpleGrid>
+        </div>
 
         <Checkbox
           checked={isActive}
@@ -205,7 +190,7 @@ export function LabourerFormModal({
           label="Active labourer"
           hint="Inactive labourers are hidden from the attendance sheet but their history is kept."
         />
-      </Stack>
+      </div>
     </Modal>
   );
 }

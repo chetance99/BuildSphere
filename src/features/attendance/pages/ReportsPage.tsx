@@ -1,31 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Box,
-  Button,
-  Flex,
-  NativeSelect,
-  SimpleGrid,
-  Spinner,
-  Table,
-  Text,
-} from "@chakra-ui/react";
-import {
   ArrowDown,
   ArrowUp,
-  ArrowUpDown,
   CalendarDays,
   Download,
   Wallet,
 } from "lucide-react";
 import { getErrorMessage } from "../../../core/errors/toAppError";
 import { usePagination } from "../../../core/hooks/pagination";
+import { Checkbox } from "../../../core/ui/Checkbox";
+import { DataTable, type DataTableColumn } from "../../../core/ui/DataTable";
+import { DateInput } from "../../../core/ui/DateInput";
 import { EmptyState } from "../../../core/ui/EmptyState";
 import { Pagination } from "../../../core/ui/Pagination";
 import { ErrorState } from "../../../core/ui/ErrorState";
 import { FormField } from "../../../core/ui/FormField";
 import { Modal } from "../../../core/ui/Modal";
 import { PageHeader } from "../../../core/ui/PageHeader";
+import { Notice } from "../../../core/ui/Notice";
 import { StatCard } from "../../../core/ui/StatCard";
+import { StatusBadge } from "../../../core/ui/StatusBadge";
+import { Button } from "../../../core/ui/primitives/button";
+import { Card } from "../../../core/ui/primitives/card";
+import { NativeSelect, NativeSelectOption } from "../../../core/ui/primitives/native-select";
+import { Spinner } from "../../../core/ui/primitives/spinner";
 import { useToast } from "../../../core/ui/toaster/useToast";
 import { downloadCsv, toCsv, type CsvValue } from "../../../core/utils/csv";
 import { addDays, formatCurrency, formatDate, formatIndianNumber, toISODate } from "../../../core/utils/format";
@@ -51,65 +49,29 @@ type SortKey =
   | "overtimeHours"
   | "estimatedWages";
 
-function SortHeader({
-  label,
-  sortKey,
-  activeKey,
-  direction,
-  align = "left",
-  onSort,
-}: {
-  label: string;
-  sortKey: SortKey;
-  activeKey: SortKey;
-  direction: "asc" | "desc";
-  align?: "left" | "right";
-  onSort: (key: SortKey) => void;
-}) {
-  const active = activeKey === sortKey;
+const SORT_LABELS: Record<SortKey, string> = {
+  name: "Labourer",
+  overtimeHours: "OT Hours",
+  manDays: "Man-days",
+  attendancePercent: "Attendance %",
+  estimatedWages: "Est. Wages",
+};
+
+function AttendanceBadge({ status }: { status: AttendanceExportRow["status"] }) {
+  const option = ATTENDANCE_STATUS_OPTIONS.find((item) => item.value === status);
   return (
-    <Button
-      variant="ghost"
-      size="xs"
-      px={1}
-      h="auto"
-      fontWeight="600"
-      color={active ? "blue.700" : "gray.700"}
-      onClick={() => onSort(sortKey)}
-      justifyContent={align === "right" ? "flex-end" : "flex-start"}
-      w="100%"
-    >
-      {label}
-      {active ? (
-        direction === "asc" ? (
-          <ArrowUp size={12} />
-        ) : (
-          <ArrowDown size={12} />
-        )
-      ) : (
-        <ArrowUpDown size={12} opacity={0.45} />
-      )}
-    </Button>
+    <StatusBadge bg={option?.bg ?? "#e2e8f0"} color={option?.color ?? "#475569"}>
+      {ATTENDANCE_STATUS_LABELS[status]}
+    </StatusBadge>
   );
 }
 
-function StatusBadge({ status }: { status: AttendanceExportRow["status"] }) {
-  const option = ATTENDANCE_STATUS_OPTIONS.find((item) => item.value === status);
+function Figure({ label, value }: { label: string; value: string | number }) {
   return (
-    <Box
-      as="span"
-      display="inline-block"
-      px={2}
-      py={0.5}
-      rounded="full"
-      fontSize="xs"
-      fontWeight="600"
-      bg={option?.bg ?? "#e2e8f0"}
-      color={option?.color ?? "#475569"}
-      whiteSpace="nowrap"
-    >
-      {ATTENDANCE_STATUS_LABELS[status]}
-    </Box>
+    <div>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{value}</dd>
+    </div>
   );
 }
 
@@ -304,14 +266,157 @@ export default function ReportsPage() {
     drillPagination.endIndex
   );
 
+  const renderViewButton = (summary: LabourerReportTotals) => (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={() => setDrillLabourerId(summary.labourerId)}
+      disabled={summary.records.length === 0}
+    >
+      View
+    </Button>
+  );
+
+  const summaryColumns: DataTableColumn<LabourerReportTotals>[] = [
+    {
+      key: "name",
+      header: SORT_LABELS.name,
+      sortable: true,
+      render: (summary) => <span className="font-medium">{summary.name}</span>,
+    },
+    { key: "marked", header: "Marked", align: "right", render: (summary) => summary.markedDays },
+    { key: "present", header: "Present", align: "right", render: (summary) => summary.present },
+    { key: "absent", header: "Absent", align: "right", render: (summary) => summary.absent },
+    { key: "halfDays", header: "Half-day", align: "right", render: (summary) => summary.halfDays },
+    {
+      key: "overtimeDays",
+      header: "Overtime",
+      align: "right",
+      render: (summary) => summary.overtimeDays,
+    },
+    {
+      key: "overtimeHours",
+      header: SORT_LABELS.overtimeHours,
+      align: "right",
+      sortable: true,
+      render: (summary) => formatIndianNumber(summary.overtimeHours, "0"),
+    },
+    {
+      key: "manDays",
+      header: SORT_LABELS.manDays,
+      align: "right",
+      sortable: true,
+      render: (summary) => formatIndianNumber(summary.manDays, "0"),
+    },
+    {
+      key: "attendancePercent",
+      header: SORT_LABELS.attendancePercent,
+      align: "right",
+      sortable: true,
+      render: (summary) => `${summary.attendancePercent.toFixed(1)}%`,
+    },
+    {
+      key: "estimatedWages",
+      header: SORT_LABELS.estimatedWages,
+      align: "right",
+      sortable: true,
+      render: (summary) => formatCurrency(Math.round(summary.estimatedWages)),
+    },
+    { key: "days", header: "Days", align: "right", render: renderViewButton },
+  ];
+
+  const renderSummaryCard = (summary: LabourerReportTotals) => (
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="font-semibold break-words">{summary.name}</p>
+        {renderViewButton(summary)}
+      </div>
+      <dl className="grid grid-cols-3 gap-2 border-t pt-2 text-xs">
+        <Figure label="Marked" value={summary.markedDays} />
+        <Figure label="Present" value={summary.present} />
+        <Figure label="Absent" value={summary.absent} />
+        <Figure label="Half-day" value={summary.halfDays} />
+        <Figure label="Overtime" value={summary.overtimeDays} />
+        <Figure label="OT Hours" value={formatIndianNumber(summary.overtimeHours, "0")} />
+        <Figure label="Man-days" value={formatIndianNumber(summary.manDays, "0")} />
+        <Figure label="Attendance" value={`${summary.attendancePercent.toFixed(1)}%`} />
+        <Figure label="Est. Wages" value={formatCurrency(Math.round(summary.estimatedWages))} />
+      </dl>
+    </div>
+  );
+
+  const siteName = (record: AttendanceExportRow) =>
+    siteNameById.get(record.site_id) ?? "Unknown site";
+  const otHours = (record: AttendanceExportRow) =>
+    record.status === "overtime" ? formatIndianNumber(record.overtime_hours, "0") : "-";
+  const wage = (record: AttendanceExportRow) =>
+    formatCurrency(Math.round(getDayWage(record, drillSummary?.dailyWage ?? 0)));
+
+  const drillColumns: DataTableColumn<AttendanceExportRow>[] = [
+    { key: "date", header: "Date", render: (record) => formatDate(record.date) },
+    { key: "site", header: "Site", render: siteName },
+    {
+      key: "status",
+      header: "Status",
+      render: (record) => <AttendanceBadge status={record.status} />,
+    },
+    { key: "ot", header: "OT Hours", align: "right", render: otHours },
+    {
+      key: "manDays",
+      header: "Man-days",
+      align: "right",
+      render: (record) => formatIndianNumber(getManDays(record.status), "0"),
+    },
+    { key: "wage", header: "Wage", align: "right", render: wage },
+    {
+      key: "note",
+      header: "Note",
+      render: (record) => <span className="text-muted-foreground">{record.note || "-"}</span>,
+    },
+  ];
+
+  const renderDrillCard = (record: AttendanceExportRow) => (
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="font-semibold">{formatDate(record.date)}</p>
+        <AttendanceBadge status={record.status} />
+      </div>
+      <p className="mb-2 text-xs text-muted-foreground">{siteName(record)}</p>
+      <dl className="grid grid-cols-3 gap-2 text-xs">
+        <Figure label="OT Hours" value={otHours(record)} />
+        <Figure label="Man-days" value={formatIndianNumber(getManDays(record.status), "0")} />
+        <Figure label="Wage" value={wage(record)} />
+      </dl>
+      {record.note ? <p className="mt-2 text-xs">{record.note}</p> : null}
+    </div>
+  );
+
+  const emptyReport = rangeError
+    ? {
+        title: "Choose a valid date range",
+        description:
+          "The report will appear once the date range is valid and no longer than one year.",
+      }
+    : noLabourersSelected
+      ? {
+          title: "No labourers selected",
+          description: "Select one or more labourers above to view their attendance totals.",
+        }
+      : !hasReportRows
+        ? {
+            title: "No attendance found",
+            description:
+              "There are no attendance records for the selected dates, site and labourers.",
+          }
+        : null;
+
   return (
-    <Box>
+    <div>
       <PageHeader
         title="Attendance Reports"
         description="Review attendance totals, overtime and estimated wages for a date range."
         actions={
           <Button
-            size="sm"
             variant="outline"
             onClick={handleExport}
             disabled={
@@ -322,94 +427,58 @@ export default function ReportsPage() {
               !hasReportRows
             }
           >
-            <Download size={15} />
+            <Download aria-hidden="true" />
             Export CSV
           </Button>
         }
       />
 
-      <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }} mb={4}>
-        <Flex gap={4} wrap="wrap" align="flex-start">
-          <Box minW={{ base: "100%", sm: "160px" }} flex={{ base: "1", md: "0 1 180px" }}>
-            <FormField label="From" required error={from ? undefined : "From date is required"}>
-              <input
-                type="date"
-                value={from}
-                max={today}
-                onChange={(event) => setFrom(event.target.value)}
-                style={{
-                  width: "100%",
-                  height: "36px",
-                  borderRadius: "6px",
-                  border: "1px solid #cbd5e0",
-                  padding: "0 10px",
-                  background: "white",
-                  fontSize: "14px",
-                }}
-              />
-            </FormField>
-          </Box>
+      <Card className="mb-4 gap-4 px-3 md:px-4">
+        <div className="flex flex-wrap items-start gap-4">
+          <FormField
+            label="From"
+            required
+            error={from ? undefined : "From date is required"}
+            className="sm:w-44"
+          >
+            <DateInput value={from} max={today} onChange={setFrom} />
+          </FormField>
 
-          <Box minW={{ base: "100%", sm: "160px" }} flex={{ base: "1", md: "0 1 180px" }}>
-            <FormField label="To" required error={!to ? "To date is required" : undefined}>
-              <input
-                type="date"
-                value={to}
-                max={today}
-                onChange={(event) => setTo(event.target.value)}
-                style={{
-                  width: "100%",
-                  height: "36px",
-                  borderRadius: "6px",
-                  border: "1px solid #cbd5e0",
-                  padding: "0 10px",
-                  background: "white",
-                  fontSize: "14px",
-                }}
-              />
-            </FormField>
-          </Box>
+          <FormField
+            label="To"
+            required
+            error={!to ? "To date is required" : undefined}
+            className="sm:w-44"
+          >
+            <DateInput value={to} max={today} onChange={setTo} />
+          </FormField>
 
-          <Box minW={{ base: "100%", sm: "200px" }} flex={{ base: "1", md: "0 1 240px" }}>
-            <FormField label="Site">
-              <NativeSelect.Root size="sm">
-                <NativeSelect.Field
-                  value={siteId}
-                  onChange={(event) => setSiteId(event.target.value)}
-                  h="36px"
-                >
-                  <option value="">All sites</option>
-                  {sitesState.sites.map((site) => (
-                    <option key={site.id} value={site.id}>
-                      {site.name}
-                      {!site.is_active ? " (inactive)" : ""}
-                    </option>
-                  ))}
-                </NativeSelect.Field>
-              </NativeSelect.Root>
-            </FormField>
-          </Box>
-        </Flex>
+          <FormField label="Site" className="sm:w-60">
+            <NativeSelect value={siteId} onChange={(event) => setSiteId(event.target.value)}>
+              <NativeSelectOption value="">All sites</NativeSelectOption>
+              {sitesState.sites.map((site) => (
+                <NativeSelectOption key={site.id} value={site.id}>
+                  {site.name}
+                  {!site.is_active ? " (inactive)" : ""}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </FormField>
+        </div>
 
-        {rangeError ? (
-          <Box mt={3} bg="#fff5f5" border="1px solid" borderColor="#fecaca" rounded="md" px={3} py={2}>
-            <Text fontSize="sm" color="red.700">
-              {rangeError}
-            </Text>
-          </Box>
-        ) : null}
+        {rangeError ? <Notice tone="error">{rangeError}</Notice> : null}
 
-        <Box mt={4}>
-          <Flex justify="space-between" align="center" gap={2} wrap="wrap" mb={2}>
-            <Text fontSize="sm" fontWeight="600" color="gray.700">
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium">
               Labourers{" "}
-              <Text as="span" fontWeight="400" color="gray.500">
+              <span className="font-normal text-muted-foreground">
                 ({effectiveSelectedIds.length} of {allLabourerIds.length} selected)
-              </Text>
-            </Text>
-            <Flex gap={2}>
+              </span>
+            </p>
+            <div className="flex gap-2">
               <Button
-                size="xs"
+                size="sm"
                 variant="outline"
                 onClick={() => setSelectedLabourerIds(null)}
                 disabled={labourersState.labourers.length === 0}
@@ -417,69 +486,44 @@ export default function ReportsPage() {
                 Select all
               </Button>
               <Button
-                size="xs"
+                size="sm"
                 variant="outline"
                 onClick={() => setSelectedLabourerIds([])}
                 disabled={labourersState.labourers.length === 0}
               >
                 Clear
               </Button>
-            </Flex>
-          </Flex>
+            </div>
+          </div>
 
           {labourersState.loading ? (
-            <Flex align="center" gap={2} color="gray.500" fontSize="sm" py={2}>
-              <Spinner size="xs" />
+            <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+              <Spinner />
               Loading labourers...
-            </Flex>
+            </div>
           ) : labourersState.labourers.length === 0 ? (
-            <Text fontSize="sm" color="gray.500">
+            <p className="text-sm text-muted-foreground">
               No labourers found. Add labourers to filter attendance reports.
-            </Text>
+            </p>
           ) : (
-            <Box
-              border="1px solid"
-              borderColor="gray.200"
-              rounded="md"
-              p={2}
-              maxH="168px"
-              overflowY="auto"
-            >
-              <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: 4 }} gap={1.5}>
-                {labourersState.labourers.map((labourer) => (
-                  <label
-                    key={labourer.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      cursor: "pointer",
-                      fontSize: "13px",
-                      padding: "4px 6px",
-                      borderRadius: "4px",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={
-                        selectedLabourerIds === null || selectedLabourerIds.includes(labourer.id)
-                      }
-                      onChange={() => toggleLabourer(labourer.id)}
-                    />
-                    <span>
-                      {labourer.name}
-                      {!labourer.is_active ? " (inactive)" : ""}
-                    </span>
-                  </label>
-                ))}
-              </SimpleGrid>
-            </Box>
+            <div className="grid max-h-42 gap-2.5 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              {labourersState.labourers.map((labourer) => (
+                <Checkbox
+                  key={labourer.id}
+                  checked={
+                    selectedLabourerIds === null || selectedLabourerIds.includes(labourer.id)
+                  }
+                  onChange={() => toggleLabourer(labourer.id)}
+                  label={`${labourer.name}${!labourer.is_active ? " (inactive)" : ""}`}
+                />
+              ))}
+            </div>
           )}
-        </Box>
-      </Box>
+        </div>
+      </Card>
 
       {error || sitesState.error || labourersState.error ? (
-        <Box bg="white" rounded="md" shadow="sm" p={4}>
+        <Card>
           <ErrorState
             message={error ?? sitesState.error ?? labourersState.error ?? "Could not load report."}
             onRetry={() => {
@@ -491,10 +535,10 @@ export default function ReportsPage() {
               if (labourersState.error) void labourersState.reload();
             }}
           />
-        </Box>
+        </Card>
       ) : (
         <>
-          <SimpleGrid columns={{ base: 1, sm: 2, xl: 4 }} gap={4} mb={4}>
+          <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label="Man-days"
               value={formatIndianNumber(totals.manDays, "0")}
@@ -521,181 +565,54 @@ export default function ReportsPage() {
               icon={<Wallet size={18} />}
               loading={loading}
             />
-          </SimpleGrid>
+          </div>
 
-          <Box bg="white" rounded="md" shadow="sm" p={{ base: 3, md: 4 }}>
-            {loading ? (
-              <Flex justify="center" align="center" gap={2} py={10} color="gray.500">
-                <Spinner size="sm" />
-                <Text fontSize="sm">Loading report...</Text>
-              </Flex>
-            ) : rangeError ? (
-              <EmptyState
-                title="Choose a valid date range"
-                description="The report will appear once the date range is valid and no longer than one year."
-              />
-            ) : noLabourersSelected ? (
-              <EmptyState
-                title="No labourers selected"
-                description="Select one or more labourers above to view their attendance totals."
-              />
-            ) : !hasReportRows ? (
-              <EmptyState
-                title="No attendance found"
-                description="There are no attendance records for the selected dates, site and labourers."
-              />
-            ) : (
-              <Box w="100%">
-                <Box
-                  overflowX="auto"
-                  w="100%"
-                  border="1px solid"
-                  borderColor="gray.200"
-                  rounded="md"
+          {!loading && emptyReport ? (
+            <Card>
+              <EmptyState {...emptyReport} />
+            </Card>
+          ) : (
+            <>
+              {/* Phones show cards, which have no column headers to sort by. */}
+              <div className="mb-3 flex gap-2 md:hidden">
+                <NativeSelect
+                  aria-label="Sort by"
+                  value={sortKey}
+                  onChange={(event) => handleSort(event.target.value as SortKey)}
                 >
-                  <Table.Root size="sm" minW="900px" bg="white">
-                  <Table.Header>
-                    <Table.Row>
-                      <Table.ColumnHeader
-                        aria-sort={
-                          sortKey === "name"
-                            ? sortDirection === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <SortHeader
-                          label="Labourer"
-                          sortKey="name"
-                          activeKey={sortKey}
-                          direction={sortDirection}
-                          onSort={handleSort}
-                        />
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">Marked</Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">Present</Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">Absent</Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">Half-day</Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">Overtime</Table.ColumnHeader>
-                      <Table.ColumnHeader
-                        textAlign="right"
-                        aria-sort={
-                          sortKey === "overtimeHours"
-                            ? sortDirection === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <SortHeader
-                          label="OT Hours"
-                          sortKey="overtimeHours"
-                          activeKey={sortKey}
-                          direction={sortDirection}
-                          align="right"
-                          onSort={handleSort}
-                        />
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader
-                        textAlign="right"
-                        aria-sort={
-                          sortKey === "manDays"
-                            ? sortDirection === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <SortHeader
-                          label="Man-days"
-                          sortKey="manDays"
-                          activeKey={sortKey}
-                          direction={sortDirection}
-                          align="right"
-                          onSort={handleSort}
-                        />
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader
-                        textAlign="right"
-                        aria-sort={
-                          sortKey === "attendancePercent"
-                            ? sortDirection === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <SortHeader
-                          label="Attendance %"
-                          sortKey="attendancePercent"
-                          activeKey={sortKey}
-                          direction={sortDirection}
-                          align="right"
-                          onSort={handleSort}
-                        />
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader
-                        textAlign="right"
-                        aria-sort={
-                          sortKey === "estimatedWages"
-                            ? sortDirection === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                        }
-                      >
-                        <SortHeader
-                          label="Est. Wages"
-                          sortKey="estimatedWages"
-                          activeKey={sortKey}
-                          direction={sortDirection}
-                          align="right"
-                          onSort={handleSort}
-                        />
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader textAlign="right">Days</Table.ColumnHeader>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {pagedSummaries.map((summary) => (
-                      <Table.Row key={summary.labourerId}>
-                        <Table.Cell fontWeight="600" color="gray.800" whiteSpace="nowrap">
-                          {summary.name}
-                        </Table.Cell>
-                        <Table.Cell textAlign="right">{summary.markedDays}</Table.Cell>
-                        <Table.Cell textAlign="right">{summary.present}</Table.Cell>
-                        <Table.Cell textAlign="right">{summary.absent}</Table.Cell>
-                        <Table.Cell textAlign="right">{summary.halfDays}</Table.Cell>
-                        <Table.Cell textAlign="right">{summary.overtimeDays}</Table.Cell>
-                        <Table.Cell textAlign="right">
-                          {formatIndianNumber(summary.overtimeHours, "0")}
-                        </Table.Cell>
-                        <Table.Cell textAlign="right">
-                          {formatIndianNumber(summary.manDays, "0")}
-                        </Table.Cell>
-                        <Table.Cell textAlign="right">
-                          {summary.attendancePercent.toFixed(1)}%
-                        </Table.Cell>
-                        <Table.Cell textAlign="right" whiteSpace="nowrap">
-                          {formatCurrency(Math.round(summary.estimatedWages))}
-                        </Table.Cell>
-                        <Table.Cell textAlign="right">
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            onClick={() => setDrillLabourerId(summary.labourerId)}
-                            disabled={summary.records.length === 0}
-                          >
-                            View
-                          </Button>
-                        </Table.Cell>
-                      </Table.Row>
-                    ))}
-                    </Table.Body>
-                  </Table.Root>
-                </Box>
-                <Box mt={3}>
+                  {Object.entries(SORT_LABELS).map(([key, label]) => (
+                    <NativeSelectOption key={key} value={key}>
+                      Sort by {label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  aria-label="Reverse sort order"
+                  onClick={() => handleSort(sortKey)}
+                >
+                  {sortDirection === "asc" ? (
+                    <ArrowUp aria-hidden="true" />
+                  ) : (
+                    <ArrowDown aria-hidden="true" />
+                  )}
+                </Button>
+              </div>
+              <DataTable
+                columns={summaryColumns}
+                rows={pagedSummaries}
+                getRowKey={(summary) => summary.labourerId}
+                loading={loading}
+                loadingLabel="Loading report..."
+                tableMinWidth="900px"
+                sort={{
+                  key: sortKey,
+                  direction: sortDirection,
+                  onSort: (key) => handleSort(key as SortKey),
+                }}
+                renderMobileCard={renderSummaryCard}
+                pagination={
                   <Pagination
                     page={summaryPagination.page}
                     pageCount={summaryPagination.pageCount}
@@ -707,10 +624,10 @@ export default function ReportsPage() {
                     onPageChange={summaryPagination.setPage}
                     onPageSizeChange={summaryPagination.setPageSize}
                   />
-                </Box>
-              </Box>
-            )}
-          </Box>
+                }
+              />
+            </>
+          )}
         </>
       )}
 
@@ -723,67 +640,26 @@ export default function ReportsPage() {
         size="xl"
       >
         {drillSummary ? (
-          <Box>
-            <Flex gap={4} wrap="wrap" mb={3} fontSize="sm" color="gray.600">
-              <Text>
+          <div>
+            <div className="mb-3 flex flex-wrap gap-4 text-sm text-muted-foreground">
+              <p>
                 Marked days: <strong>{drillSummary.markedDays}</strong>
-              </Text>
-              <Text>
+              </p>
+              <p>
                 Man-days: <strong>{formatIndianNumber(drillSummary.manDays, "0")}</strong>
-              </Text>
-              <Text>
+              </p>
+              <p>
                 Est. wages:{" "}
                 <strong>{formatCurrency(Math.round(drillSummary.estimatedWages))}</strong>
-              </Text>
-            </Flex>
-            <Box w="100%">
-              <Box
-                overflowX="auto"
-                w="100%"
-                border="1px solid"
-                borderColor="gray.200"
-                rounded="md"
-              >
-                <Table.Root size="sm" bg="white" minW="640px">
-                <Table.Header>
-                  <Table.Row>
-                    <Table.ColumnHeader>Date</Table.ColumnHeader>
-                    <Table.ColumnHeader>Site</Table.ColumnHeader>
-                    <Table.ColumnHeader>Status</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="right">OT Hours</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="right">Man-days</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="right">Wage</Table.ColumnHeader>
-                    <Table.ColumnHeader>Note</Table.ColumnHeader>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {pagedDrillRecords.map((record) => (
-                    <Table.Row key={record.id}>
-                      <Table.Cell whiteSpace="nowrap">{formatDate(record.date)}</Table.Cell>
-                      <Table.Cell>{siteNameById.get(record.site_id) ?? "Unknown site"}</Table.Cell>
-                      <Table.Cell>
-                        <StatusBadge status={record.status} />
-                      </Table.Cell>
-                      <Table.Cell textAlign="right">
-                        {record.status === "overtime"
-                          ? formatIndianNumber(record.overtime_hours, "0")
-                          : "-"}
-                      </Table.Cell>
-                      <Table.Cell textAlign="right">
-                        {formatIndianNumber(getManDays(record.status), "0")}
-                      </Table.Cell>
-                      <Table.Cell textAlign="right" whiteSpace="nowrap">
-                        {formatCurrency(
-                          Math.round(getDayWage(record, drillSummary.dailyWage))
-                        )}
-                      </Table.Cell>
-                      <Table.Cell color="gray.600">{record.note || "-"}</Table.Cell>
-                    </Table.Row>
-                  ))}
-                </Table.Body>
-                </Table.Root>
-              </Box>
-              <Box mt={3}>
+              </p>
+            </div>
+            <DataTable
+              columns={drillColumns}
+              rows={pagedDrillRecords}
+              getRowKey={(record) => record.id}
+              tableMinWidth="640px"
+              renderMobileCard={renderDrillCard}
+              pagination={
                 <Pagination
                   page={drillPagination.page}
                   pageCount={drillPagination.pageCount}
@@ -795,11 +671,11 @@ export default function ReportsPage() {
                   onPageChange={drillPagination.setPage}
                   onPageSizeChange={drillPagination.setPageSize}
                 />
-              </Box>
-            </Box>
-          </Box>
+              }
+            />
+          </div>
         ) : null}
       </Modal>
-    </Box>
+    </div>
   );
 }
